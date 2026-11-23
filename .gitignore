@@ -1,0 +1,7 @@
+build/
+run/
+datasets/
+.venv/
+*.zip
+.gradle/
+.idea/

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "mirainikkicraft",
+  "version": "${version}",
+  "name": "HOLON",
+  "description": "Adds future diaries from Mirai Nikki",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/mirainikkicraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "dev.solcraft.mirainikkicraft.client.FutureDiaryClient"
+    ],
+    "main": [
+      "dev.solcraft.mirainikkicraft.FutureDiary"
+    ]
+  },
+  "mixins": [
+    "mirainikkicraft.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}

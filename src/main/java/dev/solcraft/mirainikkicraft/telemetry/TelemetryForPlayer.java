@@ -1,0 +1,299 @@
+package dev.solcraft.mirainikkicraft.telemetry;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.stats.ServerStatsCounter;
+import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.NonNull;
+
+import java.io.IOException;
+import java.lang.reflect.Field;
+import java.util.*;
+
+public class TelemetryForPlayer implements BasicTelemetry {
+    private final Player player;
+
+    private Inventory inventory;
+    private ServerLevel level;
+    private final Map<String, Integer> structuresVisited = new HashMap<>();
+
+    public final Map<String, Integer> getStructuresVisited() {
+        return structuresVisited;
+    }
+
+    private String currentStructure = null;
+
+    private Vec3 previousPosition;
+    private Vec3 movement = Vec3.ZERO;
+    private long time_passed = 0;
+
+    public void passTime() {
+        time_passed += 1;
+    }
+    private MinecraftServer server;
+
+    public static class PlayerBehaviorProfile {
+        private ServerStatsCounter stats;
+        private Player player;
+        private int jumps;
+        public int getJumps() {
+            return this.jumps;
+        }
+
+        public ServerStatsCounter getStats() {
+            return this.stats;
+        }
+
+        public List<String> compileStats() {
+//            List<String> list = new ArrayList<>();
+//            for (Field field : Stats.class.getDeclaredFields().clone()) {
+//                stats.getValue(field);
+//            }
+            return null;
+        }
+
+        private int distanceWalked = 0; // Temporary value
+        protected PlayerBehaviorProfile(Player player) {
+            this.player = player;
+            var level = player.level();
+            var serverLevel = (ServerLevel)level;
+            this.stats = serverLevel.getServer().getPlayerList().getPlayerStats(player);
+
+            this.jumps = stats.getValue(Stats.CUSTOM, Stats.JUMP);
+
+            int deaths = stats.getValue(Stats.CUSTOM, Stats.DEATHS);
+
+            int distanceWalked = stats.getValue(
+                    Stats.CUSTOM,
+                    Stats.WALK_ONE_CM
+            );
+        }
+    }
+
+    private final PlayerBehaviorProfile profile;
+
+    public TelemetryForPlayer(Player player) {
+        this.player = player;
+        this.inventory = player.getInventory();
+        this.level = (ServerLevel) player.level();
+        this.server = level.getServer();
+        this.profile = new PlayerBehaviorProfile(player);
+    }
+
+    public static Inventory getInventory(Player player) {
+        return player.getInventory();
+    }
+
+    public void syncInventory() {
+        this.inventory = getInventory(this.player);
+    }
+
+
+    private String getPlayerString() {
+        return "Player (" + player.getName().getString() + ") ";
+    }
+
+    public final Player getPlayer() {
+        return this.player;
+    }
+
+    @Override
+    public String toString() {
+        return collectTelemetry();
+    }
+
+
+    private StringBuilder buildChain1(StringJoiner joiner) {
+        StringBuilder chain1 = new StringBuilder();
+        // Handle Inventory
+        if (!player.getInventory().isEmpty()) {
+            for (ItemStack stack : inventory) {
+                if (!stack.isEmpty()) {
+                    joiner.add(stack.getCount() + "x " + stack.getHoverName().getString());
+                }
+            }
+            if (!joiner.toString().isEmpty()) {
+                chain1.append(getPlayerString()).append("has the following items in his inventory: ");
+                chain1.append(joiner);
+            }
+        }
+
+        if (chain1.isEmpty()) {
+            chain1.append(getPlayerString()).append("has an empty inventory");
+        }
+        return chain1;
+    }
+
+    private StringBuilder buildChain2() {
+        // Handle position
+        StringBuilder chain2 = new StringBuilder();
+        chain2.append(getPlayerString()).append("at position: ").append(player.position());
+        return chain2;
+    }
+
+    private StringBuilder buildChain3() {
+        // Handle biome
+        StringBuilder chain3 = new StringBuilder();
+        chain3.append(getPlayerString()).append("is in a ").append(level.getBiome(player.getOnPos()).getRegisteredName()).append("Biome.");
+        return chain3;
+    }
+
+    private StringBuilder buildChain4And6() {
+        // Handle structures
+        StringBuilder chain4 = new StringBuilder();
+        Registry<Structure> registry = level.registryAccess()
+                .lookupOrThrow(Registries.STRUCTURE);
+
+        List<Holder<Structure>> holders = new ArrayList<>(registry.listElements().toList());
+
+        HolderSet<Structure> targets = HolderSet.direct(holders);
+
+        var structures = level.getChunkSource().getGenerator().findNearestMapStructure(level, targets, player.blockPosition(), 100, false);
+
+        if (structures == null) {
+            chain4.append("No structures found near the player.");
+        } else {
+            BlockPos structurePos = structures.getFirst();
+            BlockPos playerPos = player.blockPosition();
+
+            // Horizontal distance (ignore Y because structures may be underground)
+            double dx = structurePos.getX() - playerPos.getX();
+            double dz = structurePos.getZ() - playerPos.getZ();
+            double distance = Math.sqrt(dx * dx + dz * dz);
+
+            // Number of unique structures previously explored
+            int exploredCount = structuresVisited.size();
+
+            // Increase detection range with exploration experience
+            double detectionRadius = Math.min(
+                    64.0 + exploredCount * 16.0,
+                    256.0
+            );
+
+            if (distance <= detectionRadius) {
+                chain4.append("Structure: ")
+                        .append(structures.getSecond().getRegisteredName())
+                        .append(" is nearby (")
+                        .append(String.format("%.1f", distance))
+                        .append(" blocks away horizontally, coordinates: ")
+                        .append(structurePos.getX()).append(", ")
+                        .append(structurePos.getY()).append(", ")
+                        .append(structurePos.getZ()).append(")");
+            } else {
+                chain4.append("No structures detected within ")
+                        .append((int) detectionRadius)
+                        .append(" blocks of the player.");
+            }
+        }
+
+
+        // Check if the player already in a structure?
+        StringBuilder chain6 = new StringBuilder();
+        var structure = level.structureManager()
+                .getStructureWithPieceAt(player.blockPosition(), targets);
+
+        if (structure.isValid()) {
+            Structure structureType = structure.getStructure();
+            String structureName = level.registryAccess()
+                    .lookupOrThrow(Registries.STRUCTURE)
+                    .getKey(structureType)
+                    .toString();
+            if (!structureName.equals(currentStructure)) {
+                currentStructure = structureName;
+                structuresVisited.put(structureName, structuresVisited.getOrDefault(structureName, 0) + 1);
+            }
+        } else {
+            currentStructure = null;
+        }
+
+        if (structure.isValid()) {
+            chain6.append("Player is inside: ").append(structure.getStructure()).append(". ");
+        }
+        chain6.append("Player has visited ");
+        chain6.append(structuresVisited.values().stream().mapToInt(Integer::intValue).sum());
+        chain6.append(" structures. Among those include: ");
+        chain6.append(structuresVisited);
+
+        StringJoiner joiner = new StringJoiner(", ");
+        return new StringBuilder().append(joiner.add(chain4).add(chain6));
+    }
+
+    @Override
+    public String collectTelemetry() {
+        StringJoiner builderJoiner = new StringJoiner("; ");
+        StringJoiner joiner = new StringJoiner(", ");
+        StringBuilder chain1 = buildChain1(joiner);
+        StringBuilder chain2 = buildChain2();
+        StringBuilder chain3 = buildChain3();
+        StringBuilder chain4 = buildChain4And6();
+
+        // Handle player movement
+        StringBuilder chain5 = new StringBuilder();
+        chain5.append("Player displacement over last second (X/Y/Z blocks): ");
+        chain5.append(this.movement);
+
+
+        StringBuilder chain7 = getTimeData();
+
+        StringBuilder chain8 = new StringBuilder();
+        chain8.append("This player has the following statistics according to Minecraft: ")
+                .append(profile.getStats());
+
+        return builderJoiner.
+                add(chain1).
+                add(chain2).
+                add(chain3).
+                add(chain4).
+                add(chain5).
+                add(chain7).
+                add(chain8).
+                toString();
+    }
+
+    public void updatePlayerDataInfo() {
+        var currentPosition = player.position();
+
+        if (previousPosition != null) {
+            movement = currentPosition.subtract(previousPosition);
+        }
+
+        previousPosition = currentPosition;
+    }
+
+    private final Random localRandom = new Random();
+
+    private int getOffset() {
+
+        int visited = structuresVisited.size();
+
+        // Maximum offset decreases as the player explores more.
+        int maxOffset = Math.max(100, 1200 / (1 + visited / 3));
+
+        // Minimum 100 ticks, maximum determined by experience.
+        return 100 + localRandom.nextInt(maxOffset - 100 + 1);
+    }
+
+    private @NonNull StringBuilder getTimeData() {
+        StringBuilder chain7 = new StringBuilder();
+        chain7.append("Current default clock: ");
+        chain7.append(formatTime(level.getDefaultClockTime()+getOffset())).append('\n');
+        return chain7;
+    }
+
+    public @NonNull String formatTime(long timeOfDay) {
+        long hour = ((timeOfDay / 1000 + 6) % 24);
+        long minute = ((timeOfDay % 1000) * 60 / 1000);
+
+        return String.format("%02d:%02d", hour, minute);
+    }
+}
