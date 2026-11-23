@@ -21,18 +21,17 @@ repositories {
 
 dependencies {
     // To change the versions see the gradle.properties file
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-
-    implementation 'org.apache.commons:commons-csv:1.14.1'
+    minecraft(libs.minecraft)
+    implementation(libs.fabric.loader)
+    implementation(libs.fabric.api)
+    implementation(libs.apache.commons.csv)
+    implementation(libs.sqlite.jdbc)
 }
 
 processResources {
     inputs.property "version", project.version
-    inputs.property "minecraft_version", project.minecraft_version
-    inputs.property "loader_version", project.loader_version
+    inputs.property "minecraft_version", libs.versions.minecraftVersion
+    inputs.property "loader_version", libs.versions.fabricLoader
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {

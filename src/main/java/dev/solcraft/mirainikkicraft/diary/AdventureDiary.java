@@ -2,7 +2,7 @@ package dev.solcraft.mirainikkicraft.diary;
 
 public class AdventureDiary extends DiaryArchetype {
     public AdventureDiary() {
-        this.archetype = DiaryHandling.DiaryArchetypes.ADVENTURE_DIARY;
+        this.archetype = DiaryHandling.DiaryArchetypes.DISCOVERY;
     }
     @Override
     public String getInstruction() {

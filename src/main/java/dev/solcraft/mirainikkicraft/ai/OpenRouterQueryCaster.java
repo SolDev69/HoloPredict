@@ -1,5 +1,6 @@
 package dev.solcraft.mirainikkicraft.ai;
 import com.google.gson.Gson;
+import dev.solcraft.mirainikkicraft.CSVProcessor;
 import dev.solcraft.mirainikkicraft.FutureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
@@ -26,7 +27,7 @@ import java.util.*;
 public class OpenRouterQueryCaster {
 
     private String token = System.getenv("TOKEN");
-
+    private DiaryArchetype archetype;
 
 //    private String buildQuery() {
 //        StringBuilder builder = new StringBuilder();
@@ -43,7 +44,7 @@ public class OpenRouterQueryCaster {
 //    }
 
     private final TelemetryForPlayer telemetryForPlayer;
-    private String buildQuery() throws IOException {
+    public String buildQuery() {
         StringBuilder builder = new StringBuilder();
         var header = """
         You are HOLON, an AI-powered Future Diary from Mirai Nikki.
@@ -71,19 +72,11 @@ public class OpenRouterQueryCaster {
         EXAMPLE ENTRIES:
         """.formatted(telemetryForPlayer.collectTelemetry(), DiaryHandling.map.get(telemetryForPlayer.getPlayer()));
         builder.append(header);
-        List<String> entries = new ArrayList<>();
-        try (
-                Reader configReader = Files.newBufferedReader(FabricLoader.getInstance().getConfigDir().resolve("holon_dataset_archetype_discovery.csv"));
-                CSVParser parser = CSVFormat.DEFAULT
-                        .builder()
-                        .setHeader()
-                        .setSkipHeaderRecord(true)
-                        .get()
-                        .parse(configReader)
-        ) {
-            for (CSVRecord record : parser) {
-                entries.add(record.get("text"));
-            }
+        List<String> entries;
+        try {
+            entries = new ArrayList<>(CSVProcessor.getEntries(archetype.getArchetype()));
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
         Collections.shuffle(entries);
 
@@ -92,10 +85,10 @@ public class OpenRouterQueryCaster {
                 Math.min(5, entries.size())
         );
 
-        builder.append(String.join("\n", examples));
+        builder.append(String.join("\n", examples)).append('\n');
         var tail = """                
                 OUTPUT:
-                Return only the diary entry.
+                Return 3 diary entries, seperated by new line joiners '\\n'
                 """;
         var output = builder.append(tail).toString();
         System.out.println(output);
@@ -104,9 +97,10 @@ public class OpenRouterQueryCaster {
 
     public OpenRouterQueryCaster(TelemetryForPlayer telemetryForPlayer) {
         this.telemetryForPlayer = telemetryForPlayer;
+        this.archetype = telemetryForPlayer.getArchetype();
     }
 
-    public String castQuery(DiaryHandling.DiaryArchetypes diary) throws IOException {
+    public String castQuery() throws IOException {
         HashMap<String, Object> map = new HashMap<>();
         String query = buildQuery();
         map.put("model", "openai/gpt-4o-mini");

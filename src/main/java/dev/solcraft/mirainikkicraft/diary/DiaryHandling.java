@@ -7,7 +7,7 @@ import java.util.Map;
 
 public class DiaryHandling {
     public enum DiaryArchetypes {
-        ADVENTURE_DIARY
+        DISCOVERY
     }
 
     public static Map<Player, DiaryArchetypes> map = new HashMap<>();

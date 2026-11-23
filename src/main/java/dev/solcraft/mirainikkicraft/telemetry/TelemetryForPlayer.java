@@ -1,5 +1,7 @@
 package dev.solcraft.mirainikkicraft.telemetry;
 
+import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
+import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -22,7 +24,7 @@ import java.util.*;
 
 public class TelemetryForPlayer implements BasicTelemetry {
     private final Player player;
-
+    private final DiaryArchetype archetype;
     private Inventory inventory;
     private ServerLevel level;
     private final Map<String, Integer> structuresVisited = new HashMap<>();
@@ -88,6 +90,11 @@ public class TelemetryForPlayer implements BasicTelemetry {
         this.level = (ServerLevel) player.level();
         this.server = level.getServer();
         this.profile = new PlayerBehaviorProfile(player);
+        this.archetype = new AdventureDiary();
+    }
+
+    public DiaryArchetype getArchetype() {
+        return archetype;
     }
 
     public static Inventory getInventory(Player player) {
@@ -144,89 +151,108 @@ public class TelemetryForPlayer implements BasicTelemetry {
     private StringBuilder buildChain3() {
         // Handle biome
         StringBuilder chain3 = new StringBuilder();
-        chain3.append(getPlayerString()).append("is in a ").append(level.getBiome(player.getOnPos()).getRegisteredName()).append("Biome.");
+        chain3.append(getPlayerString()).append("is in a ").append(level.getBiome(player.getOnPos()).getRegisteredName()).append(" biome.");
         return chain3;
     }
 
+
     private StringBuilder buildChain4And6() {
-        // Handle structures
-        StringBuilder chain4 = new StringBuilder();
+        StringBuilder result = new StringBuilder();
+
         Registry<Structure> registry = level.registryAccess()
                 .lookupOrThrow(Registries.STRUCTURE);
 
-        List<Holder<Structure>> holders = new ArrayList<>(registry.listElements().toList());
+        List<Holder<Structure>> holders =
+                new ArrayList<>(registry.listElements().toList());
 
         HolderSet<Structure> targets = HolderSet.direct(holders);
 
-        var structures = level.getChunkSource().getGenerator().findNearestMapStructure(level, targets, player.blockPosition(), 100, false);
-
-        if (structures == null) {
-            chain4.append("No structures found near the player.");
-        } else {
-            BlockPos structurePos = structures.getFirst();
-            BlockPos playerPos = player.blockPosition();
-
-            // Horizontal distance (ignore Y because structures may be underground)
-            double dx = structurePos.getX() - playerPos.getX();
-            double dz = structurePos.getZ() - playerPos.getZ();
-            double distance = Math.sqrt(dx * dx + dz * dz);
-
-            // Number of unique structures previously explored
-            int exploredCount = structuresVisited.size();
-
-            // Increase detection range with exploration experience
-            double detectionRadius = Math.min(
-                    64.0 + exploredCount * 16.0,
-                    256.0
-            );
-
-            if (distance <= detectionRadius) {
-                chain4.append("Structure: ")
-                        .append(structures.getSecond().getRegisteredName())
-                        .append(" is nearby (")
-                        .append(String.format("%.1f", distance))
-                        .append(" blocks away horizontally, coordinates: ")
-                        .append(structurePos.getX()).append(", ")
-                        .append(structurePos.getY()).append(", ")
-                        .append(structurePos.getZ()).append(")");
-            } else {
-                chain4.append("No structures detected within ")
-                        .append((int) detectionRadius)
-                        .append(" blocks of the player.");
-            }
-        }
-
-
-        // Check if the player already in a structure?
-        StringBuilder chain6 = new StringBuilder();
-        var structure = level.structureManager()
+        // 1. Update exploration history first
+        var current = level.structureManager()
                 .getStructureWithPieceAt(player.blockPosition(), targets);
 
-        if (structure.isValid()) {
-            Structure structureType = structure.getStructure();
-            String structureName = level.registryAccess()
-                    .lookupOrThrow(Registries.STRUCTURE)
-                    .getKey(structureType)
-                    .toString();
+        if (current.isValid()) {
+            Structure structureType = current.getStructure();
+
+            var structureId = registry.getKey(structureType);
+            String structureName = structureId == null
+                    ? "unknown"
+                    : structureId.toString();
+
             if (!structureName.equals(currentStructure)) {
                 currentStructure = structureName;
-                structuresVisited.put(structureName, structuresVisited.getOrDefault(structureName, 0) + 1);
+
+                structuresVisited.merge(
+                        structureName,
+                        1,
+                        Integer::sum
+                );
             }
+
+            result.append("Player is inside: ")
+                    .append(structureName)
+                    .append(". ");
         } else {
             currentStructure = null;
         }
 
-        if (structure.isValid()) {
-            chain6.append("Player is inside: ").append(structure.getStructure()).append(". ");
-        }
-        chain6.append("Player has visited ");
-        chain6.append(structuresVisited.values().stream().mapToInt(Integer::intValue).sum());
-        chain6.append(" structures. Among those include: ");
-        chain6.append(structuresVisited);
+        // 2. Calculate exploration experience
+        int totalVisited = structuresVisited.values()
+                .stream()
+                .mapToInt(Integer::intValue)
+                .sum();
 
-        StringJoiner joiner = new StringJoiner(", ");
-        return new StringBuilder().append(joiner.add(chain4).add(chain6));
+        double detectionRadius = Math.min(
+                64.0 + totalVisited * 16.0,
+                256.0
+        );
+
+        // 3. Search for nearby structures
+        var nearest = level.getChunkSource()
+                .getGenerator()
+                .findNearestMapStructure(
+                        level,
+                        targets,
+                        player.blockPosition(),
+                        16,
+                        false
+                );
+
+        if (nearest != null) {
+            BlockPos structurePos = nearest.getFirst();
+            BlockPos playerPos = player.blockPosition();
+
+            double dx = structurePos.getX() - playerPos.getX();
+            double dz = structurePos.getZ() - playerPos.getZ();
+
+            double distance = Math.hypot(dx, dz);
+
+            if (distance <= detectionRadius) {
+                result.append("Nearby structure: ")
+                        .append(nearest.getSecond().getRegisteredName())
+                        .append(" (")
+                        .append(Math.round(distance))
+                        .append(" blocks away horizontally). ");
+            } else {
+                result.append("No structures detected within ")
+                        .append((int) detectionRadius)
+                        .append(" blocks. ");
+            }
+        } else {
+            result.append("No nearby structures found. ");
+        }
+
+        // 4. Exploration statistics
+        result.append("Player has visited ")
+                .append(totalVisited)
+                .append(" structures. ");
+
+        result.append("Structure types visited: ")
+                .append(structuresVisited);
+
+        return result;
     }
+
 
     @Override
     public String collectTelemetry() {

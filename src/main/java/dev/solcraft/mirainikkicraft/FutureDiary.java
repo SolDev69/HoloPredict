@@ -32,7 +32,7 @@ public class FutureDiary implements ModInitializer {
     public Logger logger = LogManager.getLogger();
     public Map<Player, TelemetryForPlayer> telemetry = new HashMap<>();
     public static Map<DiaryHandling.DiaryArchetypes, DiaryArchetype> archetypeRegistry = Map.of(
-            DiaryHandling.DiaryArchetypes.ADVENTURE_DIARY, new AdventureDiary()
+            DiaryHandling.DiaryArchetypes.DISCOVERY, new AdventureDiary()
     );
     public static FutureDiary instance;
 
@@ -75,7 +75,7 @@ public class FutureDiary implements ModInitializer {
                             player.level().dimension()
                     );
 
-                    var response = new OpenRouterQueryCaster(telemetry.get(player)).castQuery(DiaryHandling.DiaryArchetypes.ADVENTURE_DIARY /* TODO AGAIN: diary types */);
+                    var response = new OpenRouterQueryCaster(telemetry.get(player)).castQuery();
                     var prediction = formatPrediction(response);
                     player.sendSystemMessage(
                             Component.literal(prediction)
@@ -86,11 +86,26 @@ public class FutureDiary implements ModInitializer {
                     );
                 }
                 return 1;
-            }).then(Commands.literal("debug").then(Commands.literal("structuresVisited").executes(context -> {
-                var player = context.getSource().getPlayerOrException();
-                player.sendSystemMessage(Component.literal(telemetry.get(player).getStructuresVisited().toString()));
-                return 1;
-            }))));
+            }).then(Commands.literal("debug")
+                    .then(Commands.literal("structuresVisited").executes(context -> {
+                        var player = context.getSource().getPlayerOrException();
+                        player.sendSystemMessage(Component.literal(telemetry.get(player).getStructuresVisited().toString()));
+                        return 1;
+                    }))
+                    .then(Commands.literal("prompt").executes(context -> {
+                        var player = context.getSource().getPlayerOrException();
+                        var tel =  telemetry.get(player);
+                        FutureDiary.instance.logger.info(
+                                "Player: {}, Telemetry exists: {}, Level: {}",
+                                player.getName().getString(),
+                                tel != null,
+                                player.level().dimension()
+                        );
+                        var prompt = new OpenRouterQueryCaster(telemetry.get(player)).buildQuery();
+                        player.sendSystemMessage(Component.literal(prompt));
+                        return 1;
+                    })))
+            );
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();
