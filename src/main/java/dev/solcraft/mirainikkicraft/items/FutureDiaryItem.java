@@ -17,14 +17,15 @@ import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
+import static dev.solcraft.mirainikkicraft.utilities.Helper.seconds;
+import static dev.solcraft.mirainikkicraft.utilities.Helper.ticks;
+
 public class FutureDiaryItem extends WritableBookItem {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public FutureDiaryItem(Properties properties) {
         super(properties);
     }
-
-    private int age = 0;
 
     @Override
     public InteractionResult use(final Level level, final Player player, final InteractionHand hand) {
@@ -40,7 +41,7 @@ public class FutureDiaryItem extends WritableBookItem {
         return InteractionResult.SUCCESS;
     }
 
-    private static final int AGE_INTERVAL = 20;
+    private static final long AGE_INTERVAL = ticks(20);
     private static final int REFRESH_INTERVAL = 6;
 
     @Override
@@ -52,7 +53,7 @@ public class FutureDiaryItem extends WritableBookItem {
     ) {
         super.inventoryTick(stack, level, entity, slot);
 
-        if (!(entity instanceof ServerPlayer player))
+        if (!(entity instanceof ServerPlayer))
             return;
 
         if (entity.tickCount % AGE_INTERVAL != 0)

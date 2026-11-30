@@ -26,6 +26,16 @@ import java.util.*;
 
 public class FutureDiaryMod implements ModInitializer {
 
+    private final String token = System.getenv("MNC_TOKEN");
+
+    public boolean isAIAvailable() {
+        return token != null && !token.isBlank();
+    }
+
+    public String getToken() {
+        return token;
+    }
+
     public static final String MOD_ID = "mirainikkicraft";
 
     public static Identifier id(String name) {
@@ -43,6 +53,9 @@ public class FutureDiaryMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        if (token == null || token.isBlank()) {
+            logger.warn("MNC_TOKEN is not set. AI diary generation will be disabled.");
+        }
 
         logger.info("Java classpath:");
 
@@ -68,27 +81,20 @@ public class FutureDiaryMod implements ModInitializer {
 
             dispatcher.register(Commands.literal("holon").executes(context -> {
                 var player = context.getSource().getPlayerOrException();
-                try {
-                    var tel = telemetryManager.telemetry.get(player);
+                        var tel = telemetryManager.telemetry.get(player);
 
-                    FutureDiaryMod.instance.logger.info(
-                            "Player: {}, Telemetry exists: {}, Level: {}",
-                            player.getName().getString(),
-                            tel != null,
-                            player.level().dimension()
-                    );
+                        FutureDiaryMod.instance.logger.info(
+                                "Player: {}, Telemetry exists: {}, Level: {}",
+                                player.getName().getString(),
+                                tel != null,
+                                player.level().dimension()
+                        );
 
-                    var response = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).query();
-                    var prediction = OpenRouterQueryCaster.formatPrediction(response);
-                    player.sendSystemMessage(
-                            Component.literal(prediction)
-                    );
-                } catch (IOException e) {
-                    player.sendSystemMessage(
-                            Component.literal("ERROR: " + e.getMessage() + Arrays.toString(e.getStackTrace()))
-                    );
-                }
-                return 1;
+                        var response = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).wrapFormatQuery();
+                        player.sendSystemMessage(
+                                Component.literal(response)
+                        );
+                        return 1;
             }).then(Commands.literal("debug")
                     .then(Commands.literal("structuresVisited").executes(context -> {
                         var player = context.getSource().getPlayerOrException();

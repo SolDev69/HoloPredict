@@ -11,4 +11,12 @@ public class Helper {
         }
         return null;
     }
+
+    public static long seconds(long ticksPassed) {
+        return ticksPassed / 20;
+    }
+
+    public static long ticks(long seconds) {
+        return seconds * 20L;
+    }
 }

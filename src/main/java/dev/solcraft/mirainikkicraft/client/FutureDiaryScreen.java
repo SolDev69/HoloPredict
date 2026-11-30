@@ -13,6 +13,7 @@ import net.minecraft.world.item.component.WritableBookContent;
 import org.slf4j.Logger;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Objects;
 
 public class FutureDiaryScreen extends BookEditScreen {
@@ -28,21 +29,28 @@ public class FutureDiaryScreen extends BookEditScreen {
     }
     @Override
     protected void init() {
-        if (super.pages.getFirst().isEmpty()) {
-            super.pages.clear();
-        }
-        var age = Objects.requireNonNullElse(this.stack.get(ModComponents.DIARY_AGE), 0);
-        if (age % 5000 == 0 || super.pages.isEmpty()) {
-            OpenRouterQueryCaster queryCaster = OpenRouterQueryCaster.getInstance(FutureDiaryMod.telemetryManager.telemetry.get(owner));
-            try {
-                var entries = OpenRouterQueryCaster.formatPrediction(queryCaster.query()).split("SEPERATOR");
+        if (FutureDiaryMod.instance.isAIAvailable()) {
+            if (super.pages.getFirst().isEmpty()) {
+                super.pages.clear();
+            }
+            var age = Objects.requireNonNullElse(this.stack.get(ModComponents.DIARY_AGE), 0);
+            if (age >= 5000 || super.pages.isEmpty()) {
+                OpenRouterQueryCaster queryCaster = OpenRouterQueryCaster.getInstance(FutureDiaryMod.telemetryManager.telemetry.get(owner));
+                var entries = queryCaster.wrapFormatQuery().split("SEPERATOR");
+                IO.println(Arrays.toString(entries.clone()));
                 for (String entry : entries) {
                     super.pages.add(entry.trim()); // TODO: this could cause issues later, modify prompt to fix.
                 }
-            } catch (IOException e) {
-                super.pages.add(e.getMessage());
+                this.stack.set(ModComponents.DIARY_AGE, 0);
             }
-            this.stack.set(ModComponents.DIARY_AGE, 0);
+        } else if (!super.pages.isEmpty() && super.pages.getFirst().isEmpty()) {
+            super.pages.clear();
+            super.pages.add(
+                    """
+                    ERROR: AI is not available, new future diaries will show this message.
+                    Please set the env variable `MNC_TOKEN` to a valid OpenRouter API key.
+                    """
+            );
         }
         super.init();
     }

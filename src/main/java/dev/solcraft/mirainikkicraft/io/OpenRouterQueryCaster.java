@@ -17,7 +17,6 @@ import java.util.*;
 
 public class OpenRouterQueryCaster {
 
-    private final String token = System.getenv("MNC_TOKEN");
     private final DiaryArchetype archetype;
     public DiaryArchetype getArchetype() {
         return archetype;
@@ -26,7 +25,7 @@ public class OpenRouterQueryCaster {
     public static OpenRouterQueryCaster getInstance(TelemetryForPlayer telemetryForPlayer) {
         return Objects.requireNonNullElseGet(instance, () -> new OpenRouterQueryCaster(telemetryForPlayer));
     }
-    public static String formatPrediction(String response) {
+    private static String formatPrediction(String response) {
         var root = JsonParser.parseString(response).getAsJsonObject();
 
         return root
@@ -38,7 +37,7 @@ public class OpenRouterQueryCaster {
                 .getAsString();
     }
 
-    private TelemetryManager telemetryManager;
+//    private final TelemetryManager telemetryManager = FutureDiaryMod.telemetryManager;
     private final TelemetryForPlayer telemetryForPlayer;
 
     public String buildQuery() {
@@ -103,62 +102,81 @@ public class OpenRouterQueryCaster {
         instance = this;
     }
 
-    public String query() throws IOException {
-        HashMap<String, Object> map = new HashMap<>();
-        String query = buildQuery();
-        map.put("model", "openai/gpt-4o-mini");
-        HashMap<String, String> messages = new HashMap<>();
-        messages.put("role", "user");
-        messages.put("content", query);
-        map.put("messages", List.of(messages));
-        String json = new Gson().toJson(map);
-        URL url;
+    public String wrapFormatQuery() {
         try {
-            url = new URL("https://openrouter.ai/api/v1/chat/completions");
-        } catch (MalformedURLException malformedURLException) {
-            return malformedURLException.getLocalizedMessage();
-        }
-        HttpURLConnection con = (HttpURLConnection) url.openConnection();
-        con.setRequestProperty("Authorization", "Bearer " + token);
-        con.setRequestProperty("Content-Type", "application/json");
-        con.setRequestMethod("POST");
-        con.setDoOutput(true);
-
-        try (var output = con.getOutputStream()) {
-            output.write(json.getBytes(StandardCharsets.UTF_8));
-        }
-
-        int status = con.getResponseCode();
-
-        try (var input = status >= 400
-                ? con.getErrorStream()
-                : con.getInputStream()) {
-
-            String response = new String(
-                    input.readAllBytes(),
-                    StandardCharsets.UTF_8
-            );
-
-            return response;
-        }
-    }
-
-    public static String castQuery() {
-        var tel = instance.telemetryManager.telemetry.get(instance.telemetryForPlayer.getPlayer());
-
-        FutureDiaryMod.instance.logger.info(
-                "Player: {}, Telemetry exists: {}, Level: {}",
-                instance.telemetryForPlayer.getPlayer().getName().getString(),
-                tel != null,
-                instance.telemetryForPlayer.getPlayer().level().dimension()
-        );
-
-        String response = "FAIL";
-        try {
-            response = instance.query();
+            var result = query();
+//            if (result == null) {
+//                return ;
+//            }
+            return formatPrediction(result);
         } catch (IOException e) {
-            response += e.getMessage();
+            return e.getMessage();
         }
-        return formatPrediction(response);
     }
+
+    public String query() throws IOException {
+        if (!FutureDiaryMod.instance.isAIAvailable()) {
+            return null;
+        } else {
+            HashMap<String, Object> map = new HashMap<>();
+            String query = buildQuery();
+            map.put("model", "openai/gpt-4o-mini");
+            HashMap<String, String> messages = new HashMap<>();
+            messages.put("role", "user");
+            messages.put("content", query);
+            map.put("messages", List.of(messages));
+            String json = new Gson().toJson(map);
+            URL url;
+            try {
+                url = new URL("https://openrouter.ai/api/v1/chat/completions");
+            } catch (MalformedURLException malformedURLException) {
+                return malformedURLException.getLocalizedMessage();
+            }
+            HttpURLConnection con = (HttpURLConnection) url.openConnection();
+            con.setRequestProperty("Authorization", "Bearer " + FutureDiaryMod.instance.getToken());
+            con.setRequestProperty("Content-Type", "application/json");
+            con.setRequestMethod("POST");
+            con.setDoOutput(true);
+
+            try (var output = con.getOutputStream()) {
+                output.write(json.getBytes(StandardCharsets.UTF_8));
+            }
+
+            int status = con.getResponseCode();
+
+            try (var input = status >= 400
+                    ? con.getErrorStream()
+                    : con.getInputStream()) {
+
+                String response = new String(
+                        input.readAllBytes(),
+                        StandardCharsets.UTF_8
+                );
+
+                return response;
+            }
+        }
+    }
+
+//    public static String castQuery() {
+//        var tel = instance.telemetryManager.telemetry.get(instance.telemetryForPlayer.getPlayer());
+//
+//        FutureDiaryMod.instance.logger.info(
+//                "Player: {}, Telemetry exists: {}, Level: {}",
+//                instance.telemetryForPlayer.getPlayer().getName().getString(),
+//                tel != null,
+//                instance.telemetryForPlayer.getPlayer().level().dimension()
+//        );
+//
+//        String response = "FAIL ";
+//        try {
+//            response = instance.query();
+//        } catch (IOException | NullPointerException e) {
+//            response += e.getMessage();
+//        }
+//        if (response == null) {
+//            return "AI disabled";
+//        }
+//        return formatPrediction(response);
+//    }
 }
