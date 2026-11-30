@@ -17,8 +17,8 @@ import java.util.*;
 
 public class OpenRouterQueryCaster {
 
-    private String token = System.getenv("TOKEN");
-    private DiaryArchetype archetype;
+    private final String token = System.getenv("TOKEN");
+    private final DiaryArchetype archetype;
     public DiaryArchetype getArchetype() {
         return archetype;
     }
