@@ -1,0 +1,1 @@
+REQUIRES SETTING ENVIRONMENT VARIABLE `MNC_TOKEN` to a valid OpenRouter token.
