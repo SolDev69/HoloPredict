@@ -1,49 +1,46 @@
-package dev.solcraft.mirainikkicraft.ai;
+package dev.solcraft.mirainikkicraft.io;
 import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import dev.solcraft.mirainikkicraft.CSVProcessor;
-import dev.solcraft.mirainikkicraft.FutureDiary;
+import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
-import net.fabricmc.loader.api.FabricLoader;
-import org.apache.commons.csv.CSVFormat;
-import org.apache.commons.csv.CSVParser;
-import org.apache.commons.csv.CSVRecord;
+import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
 
 import java.io.IOException;
-import java.io.Reader;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
-import java.net.URI;
 import java.net.URL;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.*;
 
 public class OpenRouterQueryCaster {
 
     private String token = System.getenv("TOKEN");
     private DiaryArchetype archetype;
+    public DiaryArchetype getArchetype() {
+        return archetype;
+    }
+    private static OpenRouterQueryCaster instance;
+    public static OpenRouterQueryCaster getInstance(TelemetryForPlayer telemetryForPlayer) {
+        return Objects.requireNonNullElseGet(instance, () -> new OpenRouterQueryCaster(telemetryForPlayer));
+    }
+    public static String formatPrediction(String response) {
+        var root = JsonParser.parseString(response).getAsJsonObject();
 
-//    private String buildQuery() {
-//        StringBuilder builder = new StringBuilder();
-//        builder.append("You are a system that predicts the players actions based on the supplied parameters. Based on this prediction, ");
-//        builder.append(/* Prediction type: TODO multiple diary types */ "Predict if the player will run into a desert temple. ");
-//        builder.append("One sentence.");
-////        builder.append("For debugging purposes, attach player info to your response. " +
-////                "Please inform me if the following is empty."
-////        );
-//        builder.append("The player info you will use is the following: ");
-//        builder.append(FutureDiary.instance.compileTelemetry());
-//        builder.append("Format your response as if coming from a diary entry from the player.");
-//        return builder.toString();
-//    }
+        return root
+                .getAsJsonArray("choices")
+                .get(0)
+                .getAsJsonObject()
+                .getAsJsonObject("message")
+                .get("content")
+                .getAsString();
+    }
 
+    private TelemetryManager telemetryManager;
     private final TelemetryForPlayer telemetryForPlayer;
+
     public String buildQuery() {
         StringBuilder builder = new StringBuilder();
         var header = """
@@ -62,7 +59,6 @@ public class OpenRouterQueryCaster {
         %s
         
         DIARY FORMAT:
-        - Write exactly ONE diary entry.
         - Use first-person perspective, as if written by the player.
         - Use past tense, describing the predicted future as a memory.
         - Keep the entry short, preferably one sentence.
@@ -74,7 +70,7 @@ public class OpenRouterQueryCaster {
         builder.append(header);
         List<String> entries;
         try {
-            entries = new ArrayList<>(CSVProcessor.getEntries(archetype.getArchetype()));
+            entries = new ArrayList<>(CSVProcessor.getInstance().getEntries(archetype.getArchetype()));
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -86,10 +82,16 @@ public class OpenRouterQueryCaster {
         );
 
         builder.append(String.join("\n", examples)).append('\n');
-        var tail = """                
+        var tail = String.format(
+                """   
+                FORMAT: 
+                Format the diary entries like             
+                '[AB:CD] ENTRY'
+                Where AB:CD represents the time.
                 OUTPUT:
-                Return 3 diary entries, seperated by new line joiners '\\n'
-                """;
+                Return %s diary entries seperated by the word "SEPERATOR"
+                """,
+                archetype.getDiaryEntryCount());
         var output = builder.append(tail).toString();
         System.out.println(output);
         return output;
@@ -98,9 +100,10 @@ public class OpenRouterQueryCaster {
     public OpenRouterQueryCaster(TelemetryForPlayer telemetryForPlayer) {
         this.telemetryForPlayer = telemetryForPlayer;
         this.archetype = telemetryForPlayer.getArchetype();
+        instance = this;
     }
 
-    public String castQuery() throws IOException {
+    public String query() throws IOException {
         HashMap<String, Object> map = new HashMap<>();
         String query = buildQuery();
         map.put("model", "openai/gpt-4o-mini");
@@ -138,5 +141,24 @@ public class OpenRouterQueryCaster {
 
             return response;
         }
+    }
+
+    public static String castQuery() {
+        var tel = instance.telemetryManager.telemetry.get(instance.telemetryForPlayer.getPlayer());
+
+        FutureDiaryMod.instance.logger.info(
+                "Player: {}, Telemetry exists: {}, Level: {}",
+                instance.telemetryForPlayer.getPlayer().getName().getString(),
+                tel != null,
+                instance.telemetryForPlayer.getPlayer().level().dimension()
+        );
+
+        String response = "FAIL";
+        try {
+            response = instance.query();
+        } catch (IOException e) {
+            response += e.getMessage();
+        }
+        return formatPrediction(response);
     }
 }

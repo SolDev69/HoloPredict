@@ -1,82 +1,85 @@
 package dev.solcraft.mirainikkicraft;
 
-import com.google.gson.JsonParser;
-import dev.solcraft.mirainikkicraft.ai.OpenRouterQueryCaster;
+import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
+import dev.solcraft.mirainikkicraft.items.ModComponents;
+import dev.solcraft.mirainikkicraft.items.ModItems;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
+import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
-import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.Minecraft;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import java.io.IOException;
 import java.util.*;
-import java.util.random.RandomGenerator;
-import java.util.stream.Collectors;
 
 
-public class FutureDiary implements ModInitializer {
+public class FutureDiaryMod implements ModInitializer {
+
+    public static final String MOD_ID = "mirainikkicraft";
+
+    public static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(MOD_ID, name);
+    }
+
+    public static TelemetryManager telemetryManager = new TelemetryManager();
 
     public Logger logger = LogManager.getLogger();
-    public Map<Player, TelemetryForPlayer> telemetry = new HashMap<>();
+
     public static Map<DiaryHandling.DiaryArchetypes, DiaryArchetype> archetypeRegistry = Map.of(
             DiaryHandling.DiaryArchetypes.DISCOVERY, new AdventureDiary()
     );
-    public static FutureDiary instance;
+    public static FutureDiaryMod instance;
 
-    public String formatPrediction(String response) {
-        var root = JsonParser.parseString(response).getAsJsonObject();
-
-        return root
-                .getAsJsonArray("choices")
-                .get(0)
-                .getAsJsonObject()
-                .getAsJsonObject("message")
-                .get("content")
-                .getAsString();
-    }
-
-    public String compileTelemetry() {
-        StringJoiner joiner = new StringJoiner("\n");
-        for (var playerTelemetry : telemetry.values()) {
-            joiner.add(playerTelemetry.toString());
-        }
-        return joiner.toString();
-    }
     @Override
     public void onInitialize() {
+
+        logger.info("Java classpath:");
+
+        String classpath = System.getProperty("java.class.path");
+
+        for (String entry : classpath.split(
+                java.io.File.pathSeparator)) {
+
+            logger.info("Class path: {}", entry);
+        }
+
         instance = this;
         logger.info("Loading");
+        ModComponents.initialize();
+        logger.info("Loaded components.");
+        ModItems.initialize();
 
+        logger.info("Loaded items");
+
+        logger.info("Loading commands");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 
 
             dispatcher.register(Commands.literal("holon").executes(context -> {
                 var player = context.getSource().getPlayerOrException();
                 try {
-                    var tel = telemetry.get(player);
+                    var tel = telemetryManager.telemetry.get(player);
 
-                    FutureDiary.instance.logger.info(
+                    FutureDiaryMod.instance.logger.info(
                             "Player: {}, Telemetry exists: {}, Level: {}",
                             player.getName().getString(),
                             tel != null,
                             player.level().dimension()
                     );
 
-                    var response = new OpenRouterQueryCaster(telemetry.get(player)).castQuery();
-                    var prediction = formatPrediction(response);
+                    var response = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).query();
+                    var prediction = OpenRouterQueryCaster.formatPrediction(response);
                     player.sendSystemMessage(
                             Component.literal(prediction)
                     );
@@ -89,19 +92,19 @@ public class FutureDiary implements ModInitializer {
             }).then(Commands.literal("debug")
                     .then(Commands.literal("structuresVisited").executes(context -> {
                         var player = context.getSource().getPlayerOrException();
-                        player.sendSystemMessage(Component.literal(telemetry.get(player).getStructuresVisited().toString()));
+                        player.sendSystemMessage(Component.literal(telemetryManager.telemetry.get(player).getStructuresVisited().toString()));
                         return 1;
                     }))
                     .then(Commands.literal("prompt").executes(context -> {
                         var player = context.getSource().getPlayerOrException();
-                        var tel =  telemetry.get(player);
-                        FutureDiary.instance.logger.info(
-                                "Player: {}, Telemetry exists: {}, Level: {}",
-                                player.getName().getString(),
-                                tel != null,
-                                player.level().dimension()
-                        );
-                        var prompt = new OpenRouterQueryCaster(telemetry.get(player)).buildQuery();
+                        var tel =  telemetryManager.telemetry.get(player);
+//                        FutureDiary.instance.logger.info(
+//                                "Player: {}, Telemetry exists: {}, Level: {}",
+//                                player.getName().getString(),
+//                                tel != null,
+//                                player.level().dimension()
+//                        );
+                        var prompt = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).buildQuery();
                         player.sendSystemMessage(Component.literal(prompt));
                         return 1;
                     })))
@@ -110,32 +113,23 @@ public class FutureDiary implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();
 
-            for (var player : telemetry.keySet()) {
+            for (var player : telemetryManager.telemetry.keySet()) {
                 if (server.getPlayerList().getPlayers().contains(player)) {
-                    var tel = telemetry.get(player);
+                    var tel = telemetryManager.telemetry.get(player);
                     tel.passTime();
                 }
             }
 
             if (tick % 20 == 0) {
-                for (var tel : telemetry.values()) {
+                for (var tel : telemetryManager.telemetry.values()) {
                     tel.updatePlayerDataInfo();
                     tel.syncInventory();
                 }
             }
-
-            Minecraft client = Minecraft.getInstance();
-            client.execute(() -> {
-
-                var localPlayer = client.player;
-
-                for (var player : telemetry.keySet()) {
-                    if (player.getUUID().equals(localPlayer.getUUID())) {
-                        Player remotePlayer = player;
-                        localPlayer.sendOverlayMessage(Component.literal(String.format("Time: %s", telemetry.get(player).formatTime(remotePlayer.level().getDefaultClockTime()))));
-                    }
-                }
-            });
+            for (Player player : telemetryManager.telemetry.keySet()) {
+                var data = telemetryManager.telemetry.get(player);
+                player.sendOverlayMessage(Component.literal(String.format("Time: %s", data.formatTime(player.level().getDefaultClockTime()))));
+            }
         });
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -145,7 +139,7 @@ public class FutureDiary implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.getPlayer();
             var tel = new TelemetryForPlayer(player);
-            telemetry.put(player, tel);
+            telemetryManager.telemetry.put(player, tel);
             Random random = new Random();
 //            int randomInt;
 //            do {

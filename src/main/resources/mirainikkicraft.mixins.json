@@ -6,6 +6,8 @@
   "mixins": [
   ],
   "client": [
+    "BookEditScreenAccessor",
+    "MixinLocalPlayer"
   ],
   "injectors": {
     "defaultRequire": 1

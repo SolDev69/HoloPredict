@@ -21,4 +21,9 @@ public class AdventureDiary extends DiaryArchetype {
                 - Do not invent structures or coordinates.
                """;
     }
+
+    @Override
+    public int getDiaryEntryCount() {
+        return 3;
+    }
 }

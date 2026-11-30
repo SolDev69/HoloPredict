@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -57,11 +58,13 @@ public class TelemetryForPlayer implements BasicTelemetry {
         }
 
         public List<String> compileStats() {
-//            List<String> list = new ArrayList<>();
-//            for (Field field : Stats.class.getDeclaredFields().clone()) {
-//                stats.getValue(field);
-//            }
-            return null;
+            List<String> list = new ArrayList<>();
+            for (var stat : BuiltInRegistries.CUSTOM_STAT) {
+                int value = stats.getValue(Stats.CUSTOM, stat);
+
+                list.add(stat + ": " + value);
+            }
+            return list;
         }
 
         private int distanceWalked = 0; // Temporary value
@@ -273,7 +276,7 @@ public class TelemetryForPlayer implements BasicTelemetry {
 
         StringBuilder chain8 = new StringBuilder();
         chain8.append("This player has the following statistics according to Minecraft: ")
-                .append(profile.getStats());
+                .append(profile.compileStats());
 
         return builderJoiner.
                 add(chain1).
