@@ -13,14 +13,14 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.WritableBookItem;
+import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 
-import static dev.solcraft.mirainikkicraft.utilities.Helper.seconds;
 import static dev.solcraft.mirainikkicraft.utilities.Helper.ticks;
 
-public class FutureDiaryItem extends WritableBookItem {
+public class FutureDiaryItem extends WrittenBookItem {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public FutureDiaryItem(Properties properties) {
@@ -28,7 +28,7 @@ public class FutureDiaryItem extends WritableBookItem {
     }
 
     @Override
-    public InteractionResult use(final Level level, final Player player, final InteractionHand hand) {
+    public @NonNull InteractionResult use(final Level level, final Player player, final @NonNull InteractionHand hand) {
         ItemStack itemStack = player.getItemInHand(hand);
         if (level.isClientSide()) {
             player.sendSystemMessage(Component.literal("DEBUG: IS CLIENT SIDE"));
