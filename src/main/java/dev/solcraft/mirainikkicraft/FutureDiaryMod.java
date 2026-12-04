@@ -81,7 +81,7 @@ public class FutureDiaryMod implements ModInitializer {
 
             dispatcher.register(Commands.literal("holon").executes(context -> {
                 var player = context.getSource().getPlayerOrException();
-                        var tel = telemetryManager.telemetry.get(player);
+                        var tel = telemetryManager.getTelemetryMap().get(player);
 
                         FutureDiaryMod.instance.logger.info(
                                 "Player: {}, Telemetry exists: {}, Level: {}",
@@ -90,7 +90,7 @@ public class FutureDiaryMod implements ModInitializer {
                                 player.level().dimension()
                         );
 
-                        var response = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).wrapFormatQuery();
+                        var response = new OpenRouterQueryCaster(telemetryManager.getTelemetryMap().get(player)).wrapFormatQuery();
                         player.sendSystemMessage(
                                 Component.literal(response)
                         );
@@ -98,19 +98,19 @@ public class FutureDiaryMod implements ModInitializer {
             }).then(Commands.literal("debug")
                     .then(Commands.literal("structuresVisited").executes(context -> {
                         var player = context.getSource().getPlayerOrException();
-                        player.sendSystemMessage(Component.literal(telemetryManager.telemetry.get(player).getStructuresVisited().toString()));
+                        player.sendSystemMessage(Component.literal(telemetryManager.getTelemetryMap().get(player).getStructuresVisited().toString()));
                         return 1;
                     }))
                     .then(Commands.literal("prompt").executes(context -> {
                         var player = context.getSource().getPlayerOrException();
-                        var tel =  telemetryManager.telemetry.get(player);
+                        var tel =  telemetryManager.getTelemetryMap().get(player);
 //                        FutureDiary.instance.logger.info(
 //                                "Player: {}, Telemetry exists: {}, Level: {}",
 //                                player.getName().getString(),
 //                                tel != null,
 //                                player.level().dimension()
 //                        );
-                        var prompt = new OpenRouterQueryCaster(telemetryManager.telemetry.get(player)).buildQuery();
+                        var prompt = new OpenRouterQueryCaster(telemetryManager.getTelemetryMap().get(player)).buildQuery();
                         player.sendSystemMessage(Component.literal(prompt));
                         return 1;
                     })))
@@ -119,21 +119,21 @@ public class FutureDiaryMod implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();
 
-            for (var player : telemetryManager.telemetry.keySet()) {
+            for (var player : telemetryManager.getTelemetryMap().keySet()) {
                 if (server.getPlayerList().getPlayers().contains(player)) {
-                    var tel = telemetryManager.telemetry.get(player);
+                    var tel = telemetryManager.getTelemetryMap().get(player);
                     tel.passTime();
                 }
             }
 
             if (tick % 20 == 0) {
-                for (var tel : telemetryManager.telemetry.values()) {
+                for (var tel : telemetryManager.getTelemetryMap().values()) {
                     tel.updatePlayerDataInfo();
                     tel.syncInventory();
                 }
             }
-            for (Player player : telemetryManager.telemetry.keySet()) {
-                var data = telemetryManager.telemetry.get(player);
+            for (Player player : telemetryManager.getTelemetryMap().keySet()) {
+                var data = telemetryManager.getTelemetryMap().get(player);
                 player.sendOverlayMessage(Component.literal(String.format("Time: %s", data.formatTime(player.level().getDefaultClockTime()))));
             }
         });
@@ -145,7 +145,7 @@ public class FutureDiaryMod implements ModInitializer {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.getPlayer();
             var tel = new TelemetryForPlayer(player);
-            telemetryManager.telemetry.put(player, tel);
+            telemetryManager.mapTelemetry(player, tel);
             Random random = new Random();
 //            int randomInt;
 //            do {

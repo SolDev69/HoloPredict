@@ -68,7 +68,7 @@ public class FutureDiaryScreen extends BookViewScreen {
 
             if (age >= 5000 || pages.isEmpty()) {
                 var queryCaster = OpenRouterQueryCaster.getInstance(
-                        FutureDiaryMod.telemetryManager.telemetry.get(owner)
+                        FutureDiaryMod.telemetryManager.getTelemetryMap().get(owner)
                 );
 
                 var entries = queryCaster.wrapFormatQuery()

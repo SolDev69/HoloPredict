@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.StringJoiner;
 
 public class TelemetryManager {
-    public Map<Player, TelemetryForPlayer> telemetry = new HashMap<>();
+    private Map<Player, TelemetryForPlayer> telemetry = new HashMap<>();
 
     public String compileTelemetry() {
         StringJoiner joiner = new StringJoiner("\n");
@@ -15,6 +15,18 @@ public class TelemetryManager {
             joiner.add(playerTelemetry.toString());
         }
         return joiner.toString();
+    }
+
+    /**
+     * Get a copy of the telemetry map
+     * @return the telemetry map
+     */
+    public Map<Player, TelemetryForPlayer> getTelemetryMap() {
+        return Map.copyOf(telemetry);
+    }
+
+    public void mapTelemetry(Player player, TelemetryForPlayer playerTelemetry) {
+        telemetry.put(player, playerTelemetry);
     }
 
 

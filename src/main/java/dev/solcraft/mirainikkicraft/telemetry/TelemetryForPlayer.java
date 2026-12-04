@@ -315,7 +315,7 @@ public class TelemetryForPlayer implements BasicTelemetry {
     private @NonNull StringBuilder getTimeData() {
         StringBuilder chain7 = new StringBuilder();
         chain7.append("Current default clock: ");
-        chain7.append(formatTime(level.getDefaultClockTime()+getOffset())).append('\n');
+        chain7.append(formatTime(level.getDefaultClockTime()+getOffset()));
         return chain7;
     }
 
