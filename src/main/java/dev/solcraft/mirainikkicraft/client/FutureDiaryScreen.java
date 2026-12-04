@@ -6,6 +6,7 @@ import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import net.minecraft.client.gui.screens.inventory.BookEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -16,22 +17,30 @@ import java.io.IOException;
 import java.util.Arrays;
 import java.util.Objects;
 
-public class FutureDiaryScreen extends BookEditScreen {
+public class FutureDiaryScreen extends BookViewScreen {
     private final Player owner;
     private final FutureDiaryItem item;
     private static final Logger LOGGER = LogUtils.getLogger();
     private final ItemStack stack;
-    public FutureDiaryScreen(FutureDiaryItem item, Player owner, ItemStack book, InteractionHand hand, WritableBookContent content) {
-        super(owner, book, hand, content);
-        this.owner = owner;
-        this.item = item;
-        this.stack = book;
+    private final BookViewScreen.BookAccess access;
+    public FutureDiaryScreen(final BookViewScreen.BookAccess bookAccess) {
+        this(bookAccess, true);
+    }
+
+    public FutureDiaryScreen() {
+        this(EMPTY_ACCESS, false);
+    }
+
+    private FutureDiaryScreen(final BookViewScreen.BookAccess bookAccess, final boolean playTurnSound) {
+        super(TITLE);
+        this.bookAccess = bookAccess;
+        this.playTurnSound = playTurnSound;
     }
     @Override
     protected void init() {
         if (FutureDiaryMod.instance.isAIAvailable()) {
-            if (super.pages.getFirst().isEmpty()) {
-                super.pages.clear();
+            if (this.access.pages().getFirst().getString().isEmpty()) {
+                this.access.pages().getFirst().s
             }
             var age = Objects.requireNonNullElse(this.stack.get(ModComponents.DIARY_AGE), 0);
             if (age >= 5000 || super.pages.isEmpty()) {
