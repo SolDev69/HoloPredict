@@ -7,7 +7,7 @@ import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import dev.solcraft.mirainikkicraft.items.ModItems;
 import dev.solcraft.mirainikkicraft.items.itemgroups.ModItemGroups;
-import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
+import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -21,7 +21,6 @@ import net.minecraft.world.entity.player.Player;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-import java.io.IOException;
 import java.util.*;
 
 
@@ -147,7 +146,7 @@ public class FutureDiaryMod implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.getPlayer();
-            var tel = new TelemetryForPlayer(player);
+            var tel = new PlayerTelemetry(player);
             telemetryManager.mapTelemetry(player, tel);
             Random random = new Random();
 //            int randomInt;

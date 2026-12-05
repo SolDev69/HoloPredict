@@ -20,11 +20,16 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.NonNull;
 
-import java.io.IOException;
-import java.lang.reflect.Field;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+
 import java.util.*;
 
-public class TelemetryForPlayer implements BasicTelemetry {
+public class PlayerTelemetry implements BasicTelemetry {
+    private static final double MIN_STRUCTURE_DETECTION_RADIUS = 128.0;
+    private static final double MAX_STRUCTURE_DETECTION_RADIUS = 512.0;
+    private static final double MOB_DETECTION_RADIUS = 128.0;
+
     private final Player player;
     private final DiaryArchetype archetype;
     private Inventory inventory;
@@ -88,13 +93,67 @@ public class TelemetryForPlayer implements BasicTelemetry {
 
     private final PlayerBehaviorProfile profile;
 
-    public TelemetryForPlayer(Player player) {
+    public PlayerTelemetry(Player player) {
         this.player = player;
         this.inventory = player.getInventory();
         this.level = (ServerLevel) player.level();
         this.server = level.getServer();
         this.profile = new PlayerBehaviorProfile(player);
         this.archetype = new AdventureDiary();
+    }
+
+    private final Map<String, Integer> mobEncounters = new HashMap<>();
+    private final Set<UUID> previousNearbyMobs = new HashSet<>();
+
+    private record MobObservation(
+            String type,
+            double distance,
+            boolean monster,
+            boolean targetingPlayer,
+            boolean hasLineOfSightOfPlayer
+    ) {}
+
+    private List<MobObservation> nearbyMobs = List.of();
+
+    private void updateMobEncounters() {
+        if (!(player.level() instanceof ServerLevel currentLevel)) {
+            return;
+        }
+
+        var mobs = currentLevel.getEntitiesOfClass(
+                Mob.class,
+                player.getBoundingBox().inflate(MOB_DETECTION_RADIUS),
+                mob -> mob.isAlive()
+                        && player.distanceTo(mob) <= MOB_DETECTION_RADIUS
+        );
+
+        Set<UUID> currentlyNearby = new HashSet<>();
+        List<MobObservation> observations = new ArrayList<>();
+
+        for (Mob mob : mobs) {
+            String type = BuiltInRegistries.ENTITY_TYPE
+                    .getKey(mob.getType())
+                    .toString();
+
+            currentlyNearby.add(mob.getUUID());
+
+            if (!previousNearbyMobs.contains(mob.getUUID())) {
+                mobEncounters.merge(type, 1, Integer::sum);
+            }
+
+            observations.add(new MobObservation(
+                    type,
+                    player.distanceTo(mob),
+                    mob.getType().getCategory() == MobCategory.MONSTER,
+                    mob.getTarget() == player,
+                    mob.getSensing().hasLineOfSight(player)
+            ));
+        }
+
+        previousNearbyMobs.clear();
+        previousNearbyMobs.addAll(currentlyNearby);
+
+        nearbyMobs = List.copyOf(observations);
     }
 
     public DiaryArchetype getArchetype() {
@@ -207,8 +266,8 @@ public class TelemetryForPlayer implements BasicTelemetry {
                 .sum();
 
         double detectionRadius = Math.min(
-                64.0 + totalVisited * 16.0,
-                256.0
+                MIN_STRUCTURE_DETECTION_RADIUS + totalVisited * 16.0,
+                MAX_STRUCTURE_DETECTION_RADIUS
         );
 
         // 3. Search for nearby structures
@@ -218,7 +277,7 @@ public class TelemetryForPlayer implements BasicTelemetry {
                         level,
                         targets,
                         player.blockPosition(),
-                        16,
+                        (int)(detectionRadius/16.0),
                         false
                 );
 
@@ -282,6 +341,7 @@ public class TelemetryForPlayer implements BasicTelemetry {
 
         @SuppressWarnings("unused") StringBuilder chain9 = buildChain9();
         StringBuilder survival = buildSurvivalChain();
+        StringBuilder mobEncounters = buildMobChain();
         if (archetype.archetype.equals(DiaryHandling.DiaryArchetypes.DISCOVERY)) {
             return builderJoiner.
                     add(chain1).
@@ -292,10 +352,22 @@ public class TelemetryForPlayer implements BasicTelemetry {
                     add(chain7).
                     add(chain8).
                     add(survival).
+                    add(mobEncounters).
                     toString();
         } else {
             return null;
         }
+    }
+
+    private String getDayPhase(long time) {
+        long ticks = Math.floorMod(time, 24000L);
+
+        if (ticks < 6000) return "MORNING";
+        if (ticks < 12000) return "AFTERNOON";
+        if (ticks < 13000) return "SUNSET";
+        if (ticks < 23000) return "NIGHT";
+
+        return "SUNRISE";
     }
 
     public void updatePlayerDataInfo() {
@@ -306,6 +378,8 @@ public class TelemetryForPlayer implements BasicTelemetry {
         }
 
         previousPosition = currentPosition;
+
+        updateMobEncounters();
     }
 
     private final Random localRandom = new Random();
@@ -322,10 +396,51 @@ public class TelemetryForPlayer implements BasicTelemetry {
     }
 
     private @NonNull StringBuilder getTimeData() {
-        StringBuilder chain7 = new StringBuilder();
-        chain7.append("Current default clock: ");
-        chain7.append(formatTime(level.getDefaultClockTime()+getOffset()));
-        return chain7;
+        long time = level.getDefaultClockTime();
+
+        return new StringBuilder()
+                .append("Current Minecraft clock: ")
+                .append(formatTime(time))
+                .append("; Current daylight phase: ")
+                .append(getDayPhase(time))
+                .append("; Sun above horizon: ")
+                .append(Math.floorMod(time, 24000L) < 12000);
+    }
+
+    private StringBuilder buildMobChain() {
+        StringBuilder chain = new StringBuilder();
+
+        chain.append("Historical mob encounters: ")
+                .append(mobEncounters)
+                .append("; ");
+
+        chain.append("Nearby mobs: ");
+
+        if (nearbyMobs.isEmpty()) {
+            return chain.append("None detected.");
+        }
+
+        nearbyMobs.stream()
+                .sorted(Comparator
+                        .comparing(MobObservation::targetingPlayer)
+                        .reversed()
+                        .thenComparingDouble(MobObservation::distance))
+                .limit(20)
+                .forEach(mob -> {
+                    chain.append("\n")
+                            .append(mob.type())
+                            .append(", Distance: ")
+                            .append(Math.round(mob.distance()))
+                            .append(" blocks")
+                            .append(", Monster category: ")
+                            .append(mob.monster())
+                            .append(", Targeting player: ")
+                            .append(mob.targetingPlayer())
+                            .append(", Has line of sight of player: ")
+                            .append(mob.hasLineOfSightOfPlayer());
+                });
+
+        return chain;
     }
 
     private StringBuilder buildChain9() {

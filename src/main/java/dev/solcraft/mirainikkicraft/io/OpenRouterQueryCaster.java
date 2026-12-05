@@ -6,8 +6,7 @@ import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.diary.DiaryNode;
-import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
-import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
+import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 
 import java.io.IOException;
 import java.net.HttpURLConnection;
@@ -24,8 +23,8 @@ public class OpenRouterQueryCaster {
         return archetype;
     }
     private static OpenRouterQueryCaster instance;
-    public static OpenRouterQueryCaster getInstance(TelemetryForPlayer telemetryForPlayer) {
-        return Objects.requireNonNullElseGet(instance, () -> new OpenRouterQueryCaster(telemetryForPlayer));
+    public static OpenRouterQueryCaster getInstance(PlayerTelemetry playerTelemetry) {
+        return Objects.requireNonNullElseGet(instance, () -> new OpenRouterQueryCaster(playerTelemetry));
     }
     private static String formatPrediction(String response) {
         var root = JsonParser.parseString(response).getAsJsonObject();
@@ -40,7 +39,7 @@ public class OpenRouterQueryCaster {
     }
 
 //    private final TelemetryManager telemetryManager = FutureDiaryMod.telemetryManager;
-    private final TelemetryForPlayer telemetryForPlayer;
+    private final PlayerTelemetry playerTelemetry;
 
     public String buildQuery() {
         StringBuilder builder = new StringBuilder();
@@ -67,7 +66,7 @@ public class OpenRouterQueryCaster {
         - Do not include explanations, reasoning, or AI commentary.
 
         EXAMPLE ENTRIES:
-        """.formatted(telemetryForPlayer.collectTelemetry(), DiaryHandling.map.get(telemetryForPlayer.getPlayer()));
+        """.formatted(playerTelemetry.collectTelemetry(), DiaryHandling.map.get(playerTelemetry.getPlayer()));
         builder.append(header);
         List<DiaryNode> entries;
 
@@ -146,9 +145,9 @@ public class OpenRouterQueryCaster {
         return output;
     }
 
-    public OpenRouterQueryCaster(TelemetryForPlayer telemetryForPlayer) {
-        this.telemetryForPlayer = telemetryForPlayer;
-        this.archetype = telemetryForPlayer.getArchetype();
+    public OpenRouterQueryCaster(PlayerTelemetry playerTelemetry) {
+        this.playerTelemetry = playerTelemetry;
+        this.archetype = playerTelemetry.getArchetype();
         instance = this;
     }
 
