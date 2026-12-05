@@ -4,19 +4,24 @@ import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.WritableBookContent;
 import org.apache.logging.log4j.LogManager;
 
-import java.util.Arrays;
-import java.util.List;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 
 public class DiaryUpdateHelper {
 
+    private static final Set<ItemStack> pending =
+            Collections.newSetFromMap(new IdentityHashMap<>());
+
     public static void updateDiary(Player owner, ItemStack stack) {
-        var queryCaster = OpenRouterQueryCaster.getInstance(
+        var queryCaster = new OpenRouterQueryCaster(
                 FutureDiaryMod.telemetryManager.getTelemetryMap().get(owner)
         );
 
@@ -32,5 +37,60 @@ public class DiaryUpdateHelper {
         Helper.logAndPrint(LogManager.getLogger(), "UPDATE DIARY CALLED", owner);
         stack.set(ModComponents.DIARY_AGE, 0);
         stack.set(ModComponents.DIARY_REFRESH_STATE, false);
+    }
+
+    public static void updateDiary(
+            ServerPlayer owner,
+            ItemStack stack,
+            MinecraftServer server
+    ) {
+        if (!pending.add(stack))
+            return;
+
+        var queryCaster = new OpenRouterQueryCaster(
+                FutureDiaryMod.telemetryManager
+                        .getTelemetryMap().get(owner)
+        );
+
+        // Snapshot telemetry into a prompt on the server thread.
+        var prompt = queryCaster.buildQuery();
+
+        CompletableFuture
+                .supplyAsync(() -> queryCaster.wrapFormatQuery(prompt))
+                .whenComplete((response, error) -> {
+                    server.execute(() -> {
+                        try {
+                            if (error != null) {
+                                FutureDiaryMod.instance.logger.error(
+                                        "Diary generation failed", error
+                                );
+                                return;
+                            }
+
+                            var pages = Arrays.stream(
+                                            response.split("SEPERATOR")
+                                    )
+                                    .map(String::trim)
+                                    .map(Filterable::passThrough)
+                                    .toList();
+
+                            stack.set(
+                                    DataComponents.WRITABLE_BOOK_CONTENT,
+                                    new WritableBookContent(pages)
+                            );
+
+                            stack.set(ModComponents.DIARY_AGE, 0);
+                            stack.set(
+                                    ModComponents.DIARY_REFRESH_STATE,
+                                    false
+                            );
+
+                            owner.getInventory().setChanged();
+
+                        } finally {
+                            pending.remove(stack);
+                        }
+                    });
+                });
     }
 }

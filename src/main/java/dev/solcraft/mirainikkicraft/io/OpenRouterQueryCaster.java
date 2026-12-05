@@ -9,6 +9,7 @@ import dev.solcraft.mirainikkicraft.diary.DiaryNode;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.HttpURLConnection;
 import java.net.MalformedURLException;
 import java.net.URL;
@@ -21,10 +22,6 @@ public class OpenRouterQueryCaster {
     private final DiaryArchetype archetype;
     public DiaryArchetype getArchetype() {
         return archetype;
-    }
-    private static OpenRouterQueryCaster instance;
-    public static OpenRouterQueryCaster getInstance(PlayerTelemetry playerTelemetry) {
-        return Objects.requireNonNullElseGet(instance, () -> new OpenRouterQueryCaster(playerTelemetry));
     }
     private static String formatPrediction(String response) {
         var root = JsonParser.parseString(response).getAsJsonObject();
@@ -148,27 +145,13 @@ public class OpenRouterQueryCaster {
     public OpenRouterQueryCaster(PlayerTelemetry playerTelemetry) {
         this.playerTelemetry = playerTelemetry;
         this.archetype = playerTelemetry.getArchetype();
-        instance = this;
     }
 
-    public String wrapFormatQuery() {
-        try {
-            var result = query();
-//            if (result == null) {
-//                return ;
-//            }
-            return formatPrediction(result);
-        } catch (IOException e) {
-            return e.getMessage();
-        }
-    }
-
-    public String query() throws IOException {
+    public String query(String query) throws IOException {
         if (!FutureDiaryMod.instance.isAIAvailable()) {
             return null;
         } else {
             HashMap<String, Object> map = new HashMap<>();
-            String query = buildQuery();
             map.put("model", "openai/gpt-4o-mini");
             HashMap<String, String> messages = new HashMap<>();
             messages.put("role", "user");
@@ -228,4 +211,20 @@ public class OpenRouterQueryCaster {
 //        }
 //        return formatPrediction(response);
 //    }
+
+    public String query() throws IOException {
+        return query(buildQuery());
+    }
+
+    public String wrapFormatQuery() {
+        return wrapFormatQuery(buildQuery());
+    }
+
+    public String wrapFormatQuery(String prompt) {
+        try {
+            return formatPrediction(query(prompt));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
 }

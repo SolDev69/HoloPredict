@@ -1,6 +1,7 @@
 package dev.solcraft.mirainikkicraft.items;
 
 import com.mojang.logging.LogUtils;
+import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -18,6 +19,10 @@ import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
+
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 
 import static dev.solcraft.mirainikkicraft.utilities.Helper.ticks;
 
@@ -43,7 +48,7 @@ public class FutureDiaryItem extends WrittenBookItem {
     }
 
     private static final long AGE_INTERVAL = ticks(20);
-    private static final int REFRESH_INTERVAL = 6;
+    private static final int REFRESH_INTERVAL = 3;
 
     @Override
     public void inventoryTick(
@@ -57,17 +62,19 @@ public class FutureDiaryItem extends WrittenBookItem {
         if (!(entity instanceof ServerPlayer player))
             return;
 
-        if (entity.tickCount % AGE_INTERVAL == 0) {
-            int age = stack.getOrDefault(
-                    ModComponents.DIARY_AGE, 0
-            ) + 1;
+        int age = stack.getOrDefault(ModComponents.DIARY_AGE, 0);
 
-            stack.set(ModComponents.DIARY_AGE, age);
-            LOGGER.info("{}", age);
+        if (entity.tickCount % AGE_INTERVAL == 0) {
+            stack.set(ModComponents.DIARY_AGE, ++age);
         }
 
-        if (stack.getOrDefault(ModComponents.DIARY_REFRESH_STATE, true)) {
-            DiaryUpdateHelper.updateDiary(player, stack);
+        if (age >= REFRESH_INTERVAL) {
+            stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+        }
+
+        if (FutureDiaryMod.instance.isAIAvailable()
+                && stack.getOrDefault(ModComponents.DIARY_REFRESH_STATE, false)) {
+            DiaryUpdateHelper.updateDiary(player, stack, level.getServer());
         }
     }
 }

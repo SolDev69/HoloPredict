@@ -50,45 +50,9 @@ public class FutureDiaryScreen extends BookViewScreen {
                 WritableBookContent.EMPTY
         );
 
-        boolean empty = content.pages().isEmpty()
-                || content.pages().stream()
-                .allMatch(page -> page.raw().isBlank());
-
-        int age = stack.getOrDefault(ModComponents.DIARY_AGE, 0);
-
-        boolean refreshState = stack.getOrDefault(
-                ModComponents.DIARY_REFRESH_STATE, false
-        );
-
-        if (FutureDiaryMod.instance.isAIAvailable()) {
-            if (refreshState || age >= 5000 || empty) {
-                DiaryUpdateHelper.updateDiary(owner, stack);
-            }
-        }
-
-        // Retrieve the NEW content after generation.
-        content = stack.getOrDefault(
-                DataComponents.WRITABLE_BOOK_CONTENT,
-                WritableBookContent.EMPTY
-        );
-
-        var pages = new ArrayList<>(
-                content.pages().stream()
-                        .map(Filterable::raw)
-                        .toList()
-        );
-
-        if (!FutureDiaryMod.instance.isAIAvailable() && empty) {
-            pages.clear();
-            pages.add("""
-                ERROR: AI is not available.
-                Please set MNC_TOKEN to a valid OpenRouter API key.
-                """);
-        }
-
         setBookAccess(new BookAccess(
-                pages.stream()
-                        .<Component>map(Component::literal)
+                content.pages().stream()
+                        .<Component>map(p -> Component.literal(p.raw()))
                         .toList()
         ));
     }
