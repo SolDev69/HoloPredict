@@ -316,6 +316,56 @@ public class PlayerTelemetry implements BasicTelemetry {
         return result;
     }
 
+    private static final int PVP_TIMEOUT = 200;
+    private static final int PVP_REFRESH_COOLDOWN = 200;
+
+    private String lastAttacker = null;
+    private int lastAttackTick;
+    private int lastPvPRefreshTick = -PVP_REFRESH_COOLDOWN;
+
+    private final Map<String, Integer> playerAttacks =
+            new HashMap<>();
+
+    public boolean recordPlayerAttack(Player attacker) {
+        String name = attacker.getName().getString();
+
+        boolean newEncounter = !isUnderPlayerAttack();
+
+        lastAttacker = name;
+        lastAttackTick = player.tickCount;
+
+        playerAttacks.merge(name, 1, Integer::sum);
+
+        if (newEncounter ||
+                player.tickCount - lastPvPRefreshTick
+                        >= PVP_REFRESH_COOLDOWN) {
+
+            lastPvPRefreshTick = player.tickCount;
+            return true;
+        }
+
+        return false;
+    }
+
+    public boolean isUnderPlayerAttack() {
+        return lastAttacker != null
+                && player.tickCount - lastAttackTick < PVP_TIMEOUT;
+    }
+
+    private StringBuilder buildPvPChain() {
+        return new StringBuilder()
+                .append("Currently under player attack: ")
+                .append(isUnderPlayerAttack())
+                .append("; Last attacker: ")
+                .append(lastAttacker == null ? "None" : lastAttacker)
+                .append("; Seconds since last player attack: ")
+                .append(lastAttacker == null
+                        ? "N/A"
+                        : (player.tickCount - lastAttackTick) / 20)
+                .append("; Historical player attacks received: ")
+                .append(playerAttacks);
+    }
+
 
     @Override
     public String collectTelemetry() {
@@ -339,10 +389,10 @@ public class PlayerTelemetry implements BasicTelemetry {
                 .append(profile.compileStats());
 
 
-        @SuppressWarnings("unused") StringBuilder chain9 = buildChain9();
+        StringBuilder chain9 = buildChain9();
         StringBuilder survival = buildSurvivalChain();
         StringBuilder mobEncounters = buildMobChain();
-        if (archetype.archetype.equals(DiaryHandling.DiaryArchetypes.DISCOVERY)) {
+        if (archetype.archetype.equals(DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE)) {
             return builderJoiner.
                     add(chain1).
                     add(chain2).
@@ -351,6 +401,9 @@ public class PlayerTelemetry implements BasicTelemetry {
                     add(chain5).
                     add(chain7).
                     add(chain8).
+                    add(chain9).
+//                    add(", because we are the DISCOVERY archetype, do not include warnings about nearby players unless the result is a DEAD_END, ").
+                    add(buildPvPChain()).
                     add(survival).
                     add(mobEncounters).
                     toString();

@@ -165,6 +165,8 @@ public class OpenRouterQueryCaster {
                 return malformedURLException.getLocalizedMessage();
             }
             HttpURLConnection con = (HttpURLConnection) url.openConnection();
+            con.setConnectTimeout(10_000);
+            con.setReadTimeout(60_000);
             con.setRequestProperty("Authorization", "Bearer " + FutureDiaryMod.instance.getToken());
             con.setRequestProperty("Content-Type", "application/json");
             con.setRequestMethod("POST");

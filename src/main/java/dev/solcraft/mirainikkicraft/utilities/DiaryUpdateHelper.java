@@ -4,6 +4,7 @@ import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
@@ -44,26 +45,30 @@ public class DiaryUpdateHelper {
             ItemStack stack,
             MinecraftServer server
     ) {
+        if (!FutureDiaryMod.instance.isAIAvailable())
+            return;
+
         if (!pending.add(stack))
             return;
 
-        var queryCaster = new OpenRouterQueryCaster(
-                FutureDiaryMod.telemetryManager
-                        .getTelemetryMap().get(owner)
-        );
+        try {
+            var queryCaster = new OpenRouterQueryCaster(
+                    FutureDiaryMod.telemetryManager
+                            .getTelemetryMap().get(owner)
+            );
 
-        // Snapshot telemetry into a prompt on the server thread.
-        var prompt = queryCaster.buildQuery();
+            var prompt = queryCaster.buildQuery();
 
-        CompletableFuture
-                .supplyAsync(() -> queryCaster.wrapFormatQuery(prompt))
-                .whenComplete((response, error) -> {
-                    server.execute(() -> {
+            CompletableFuture
+                    .supplyAsync(() -> queryCaster.wrapFormatQuery(prompt))
+                    .whenComplete((response, error) -> server.execute(() -> {
                         try {
                             if (error != null) {
+                                var diaryFailed = "Diary generation failed";
                                 FutureDiaryMod.instance.logger.error(
-                                        "Diary generation failed", error
+                                        diaryFailed, error
                                 );
+                                owner.sendSystemMessage(Component.literal(diaryFailed));
                                 return;
                             }
 
@@ -71,6 +76,7 @@ public class DiaryUpdateHelper {
                                             response.split("SEPERATOR")
                                     )
                                     .map(String::trim)
+                                    .filter(entry -> !entry.isBlank())
                                     .map(Filterable::passThrough)
                                     .toList();
 
@@ -87,10 +93,23 @@ public class DiaryUpdateHelper {
 
                             owner.getInventory().setChanged();
 
+                            var msg = String.format(
+                                    "Diary successfully updated for %s",
+                                    owner.getName().getString()
+                            );
+                            FutureDiaryMod.instance.logger.info(msg);
+                            Helper.logAndPrint(LogManager.getLogger(), msg,  owner);
+
                         } finally {
                             pending.remove(stack);
                         }
-                    });
-                });
+                    }));
+
+        } catch (Exception e) {
+            pending.remove(stack);
+            FutureDiaryMod.instance.logger.error(
+                    "Failed to initiate diary update", e
+            );
+        }
     }
 }

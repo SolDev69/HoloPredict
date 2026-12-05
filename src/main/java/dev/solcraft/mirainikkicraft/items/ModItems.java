@@ -22,6 +22,9 @@ public class ModItems {
             ).component(
                     ModComponents.DIARY_AGE,
                     0
+            ).component(
+                    ModComponents.DIARY_REFRESH_STATE,
+                    true
             )
     );
 

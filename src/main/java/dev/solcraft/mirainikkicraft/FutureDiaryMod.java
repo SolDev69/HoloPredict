@@ -10,15 +10,16 @@ import dev.solcraft.mirainikkicraft.items.ModItems;
 import dev.solcraft.mirainikkicraft.items.itemgroups.ModItemGroups;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
-import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -49,7 +50,7 @@ public class FutureDiaryMod implements ModInitializer {
     public Logger logger = LogManager.getLogger();
 
     public static Map<DiaryHandling.DiaryArchetypes, DiaryArchetype> archetypeRegistry = Map.of(
-            DiaryHandling.DiaryArchetypes.DISCOVERY, new AdventureDiary()
+            DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE, new AdventureDiary()
     );
     public static FutureDiaryMod instance;
 
@@ -134,6 +135,41 @@ public class FutureDiaryMod implements ModInitializer {
                 return 1;
             })));
         });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(
+                (entity, source, baseDamage, damage, blocked) -> {
+                    if (!(entity instanceof ServerPlayer victim))
+                        return;
+
+                    if (!(source.getEntity() instanceof Player attacker))
+                        return;
+
+                    if (attacker == victim)
+                        return;
+
+                    var telemetry = telemetryManager
+                            .getTelemetryMap().get(victim);
+
+                    if (telemetry == null)
+                        return;
+
+                    boolean shouldRefresh =
+                            telemetry.recordPlayerAttack(attacker);
+
+                    if (shouldRefresh) {
+                        for (var stack : victim.getInventory()) {
+                            if (stack.getItem() instanceof FutureDiaryItem) {
+                                stack.set(
+                                        ModComponents.DIARY_REFRESH_STATE,
+                                        true
+                                );
+                            }
+                        }
+
+                        victim.getInventory().setChanged();
+                    }
+                }
+        );
+
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();
 

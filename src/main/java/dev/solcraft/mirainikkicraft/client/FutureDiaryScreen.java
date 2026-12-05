@@ -1,25 +1,20 @@
 package dev.solcraft.mirainikkicraft.client;
 
-import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
-import dev.solcraft.mirainikkicraft.items.ModComponents;
-
-import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.network.Filterable;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.WritableBookContent;
 
-import java.util.ArrayList;
-
 public class FutureDiaryScreen extends BookViewScreen {
 
     private final Player owner;
-    private final ItemStack stack;
+    private final InteractionHand hand;
+
+    private WritableBookContent lastContent;
 
     public FutureDiaryScreen(
             FutureDiaryItem item,
@@ -35,20 +30,39 @@ public class FutureDiaryScreen extends BookViewScreen {
         ));
 
         this.owner = owner;
-        this.stack = book;
+        this.hand = hand;
     }
 
     @Override
     protected void init() {
         super.init();
+        lastContent = null;
+        refreshDiary();
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
         refreshDiary();
     }
 
     private void refreshDiary() {
+        var stack = owner.getItemInHand(hand);
+
         var content = stack.getOrDefault(
                 DataComponents.WRITABLE_BOOK_CONTENT,
                 WritableBookContent.EMPTY
         );
+
+        if (content.equals(lastContent))
+            return;
+
+        lastContent = content;
 
         setBookAccess(new BookAccess(
                 content.pages().stream()
