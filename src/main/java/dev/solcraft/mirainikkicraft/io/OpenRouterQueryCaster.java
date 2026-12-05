@@ -4,9 +4,9 @@ import com.google.gson.JsonParser;
 import dev.solcraft.mirainikkicraft.CSVProcessor;
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
-import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.diary.DiaryNode;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
+import dev.solcraft.mirainikkicraft.utilities.Helper;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -18,6 +18,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 public class OpenRouterQueryCaster {
+    public static final String Caster = "Blaster";
 
     private final DiaryArchetype archetype;
     public DiaryArchetype getArchetype() {
@@ -38,33 +39,30 @@ public class OpenRouterQueryCaster {
 //    private final TelemetryManager telemetryManager = FutureDiaryMod.telemetryManager;
     private final PlayerTelemetry playerTelemetry;
 
-    public String buildQuery() {
+    public String buildPrompt() {
         StringBuilder builder = new StringBuilder();
+
         var header = """
-        You are HOLON, an AI-powered Future Diary from Mirai Nikki.
+            You are HOLON, an AI-powered Future Diary from Mirai Nikki.
+            PLAYER TELEMETRY:
+            %s
+            DIARY ARCHETYPE:
+            %s
+            PREDICTION RULES:
+            - Predict plausible future events within the next 30 Minecraft seconds.
+            - Predictions are not guaranteed and may change with circumstances.
+            - Write in first-person, past tense, as if recalling the predicted future.
+            - Keep each entry concise, preferably one sentence.
+            - Determine timestamps using the provided Minecraft clock.
+            - Do not include explanations, reasoning, or AI commentary.
+            EXAMPLE PREDICTION TREES:
+            """.formatted(
+                playerTelemetry.collectTelemetry(),
+                archetype.getInstruction()
+        );
 
-        Analyze the following player telemetry:
-        %s
-
-        PREDICTION RULES:
-        - Predictions must concern future events, not past events.
-        - A prediction is not guaranteed to happen.
-        - Predict an event within the next 10 Minecraft minutes.
-        
-        Here is your diary type and what you will be predicting:
-        
-        %s
-        
-        DIARY FORMAT:
-        - Use first-person perspective, as if written by the player.
-        - Use past tense, describing the predicted future as a memory.
-        - Keep the entry short, preferably one sentence.
-        - Use the provided Minecraft clock to determine the timestamp.
-        - Do not include explanations, reasoning, or AI commentary.
-
-        EXAMPLE ENTRIES:
-        """.formatted(playerTelemetry.collectTelemetry(), DiaryHandling.map.get(playerTelemetry.getPlayer()));
         builder.append(header);
+
         List<DiaryNode> entries;
 
         try {
@@ -81,16 +79,18 @@ public class OpenRouterQueryCaster {
 
         Collections.shuffle(examples);
 
-        for (var tree : examples.subList(
-                0, Math.min(5, examples.size()))) {
+        builder.append("Node | Parent | Distance from DEAD END | Entry\n");
 
-            builder.append("\nPREDICTION TREE:\n");
+        for (var tree : examples.subList(
+                0, Math.min(3, examples.size()))) {
+
+            builder.append("TREE:\n");
 
             tree.stream()
                     .sorted(Comparator.comparingInt(DiaryNode::nodeIndex))
                     .forEach(node -> {
                         builder.append(String.format(
-                                "Node %d | Parent %d | Distance from DEAD END: %d | [%s] %s%n",
+                                "%d | %d | %d | [%s] %s%n",
                                 node.nodeIndex(),
                                 node.parentIndex(),
                                 node.distanceFromDeadEnd(),
@@ -99,45 +99,30 @@ public class OpenRouterQueryCaster {
                         ));
                     });
         }
-        var tail = String.format(
-                """   
-                FORMAT: 
-                Format the diary entries like             
-                '[AB:CD] ENTRY'
-                Where AB:CD represents the time.
-                
-                DEAD ENDS: 
-                If the player's predicted future includes their death,
-                append the exact marker DEAD_END to the fatal entry.
-                
-                Do not generate a DEAD_END unless the available telemetry
-                indicates a credible risk of death.
-                
-                A DEAD_END represents the most likely future if the
-                player continues their current course of action.
-                
-                If a DEAD_END is predicted, do not generate any further diary entries.
-                
-                Predictions may change when the player's circumstances change.
-                
-                DEAD END VALIDATION:
-                - Only append DEAD_END if the entry explicitly describes
-                  the player's death.
-                - Encountering hostile entities is NOT a DEAD END.
-                - Taking damage is NOT a DEAD END.
-                - Being in a dangerous environment is NOT a DEAD END.
-                - A possible fatal branch does not mean that death is
-                  the most likely outcome.
-                - Prefer nonfatal outcomes when there is insufficient
-                  evidence to predict death.
-                - A DEAD END must be supported by current telemetry,
-                  not merely by the provided example trees.
-                
-                OUTPUT:
-                Return %s diary entries seperated by the word "SEPERATOR"
-                """,
-                archetype.getDiaryEntryCount());
+
+        var tail = """
+            DEAD END RULES:
+            - DEAD_END represents a predicted event where the diary owner dies.
+            - Only append DEAD_END if the entry explicitly describes death.
+            - Death must be a credible outcome supported by current telemetry.
+            - Hostile encounters, damage, and dangerous environments alone are not DEAD_END events.
+            - A possible fatal branch does not imply a likely fatal outcome.
+            - Prefer nonfatal outcomes when evidence is insufficient.
+            - Never predict death solely because an example contains a fatal branch.
+            - Stop generating entries after a DEAD_END.
+            PLAYER VALIDATION:
+            - Mention at least one nearby player if any are detected.
+            - Never invent player names or copy names from examples.
+            - Proximity alone does not imply hostility.
+            OUTPUT:
+            - Return %d entries unless a DEAD_END terminates the sequence earlier.
+            - Format each entry as [HH:MM] followed by the prediction.
+            - Separate entries using the exact delimiter %s.
+            - Output only the diary entries.
+            """.formatted(archetype.getDiaryEntryCount(), Helper.SEPERATION_STRING);
+
         var output = builder.append(tail).toString();
+
         System.out.println(output);
         return output;
     }
@@ -152,7 +137,8 @@ public class OpenRouterQueryCaster {
             return null;
         } else {
             HashMap<String, Object> map = new HashMap<>();
-            map.put("model", "openai/gpt-4o-mini");
+            map.put("model", "openai/gpt-6-luna");
+            map.put("max_tokens", 256);
             HashMap<String, String> messages = new HashMap<>();
             messages.put("role", "user");
             messages.put("content", query);
@@ -167,6 +153,7 @@ public class OpenRouterQueryCaster {
             HttpURLConnection con = (HttpURLConnection) url.openConnection();
             con.setConnectTimeout(10_000);
             con.setReadTimeout(60_000);
+//            con.setRequestProperty("Body", "{\"max_tokens\":256}");
             con.setRequestProperty("Authorization", "Bearer " + FutureDiaryMod.instance.getToken());
             con.setRequestProperty("Content-Type", "application/json");
             con.setRequestMethod("POST");
@@ -182,12 +169,22 @@ public class OpenRouterQueryCaster {
                     ? con.getErrorStream()
                     : con.getInputStream()) {
 
-                String response = new String(
+                String response = input == null
+                        ? ""
+                        : new String(
                         input.readAllBytes(),
                         StandardCharsets.UTF_8
                 );
 
+                if (status >= 400) {
+                    throw new IOException(
+                            "OpenRouter HTTP " + status + ": " + response
+                    );
+                }
+
                 return response;
+            } finally {
+                con.disconnect();
             }
         }
     }
@@ -215,11 +212,11 @@ public class OpenRouterQueryCaster {
 //    }
 
     public String query() throws IOException {
-        return query(buildQuery());
+        return query(buildPrompt());
     }
 
     public String wrapFormatQuery() {
-        return wrapFormatQuery(buildQuery());
+        return wrapFormatQuery(buildPrompt());
     }
 
     public String wrapFormatQuery(String prompt) {

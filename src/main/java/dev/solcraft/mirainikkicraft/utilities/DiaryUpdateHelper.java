@@ -26,10 +26,7 @@ public class DiaryUpdateHelper {
                 FutureDiaryMod.telemetryManager.getTelemetryMap().get(owner)
         );
 
-//        var entries = queryCaster.wrapFormatQuery()
-//                .split("SEPERATOR");
-
-        var pages = Arrays.stream(queryCaster.wrapFormatQuery().split("SEPERATOR"))
+        var pages = Arrays.stream(queryCaster.wrapFormatQuery().split(Helper.SEPERATION_STRING))
                 .map(String::trim)
                 .map(Filterable::passThrough)
                 .toList();
@@ -40,6 +37,20 @@ public class DiaryUpdateHelper {
         stack.set(ModComponents.DIARY_REFRESH_STATE, false);
     }
 
+
+    public static boolean isPending(ItemStack stack) {
+        return pending.contains(stack);
+    }
+
+    private static final Map<UUID, Long> retryAfter =
+            new HashMap<>();
+
+    public static void updateRetryAfter(UUID uuid, long time) {
+        retryAfter.put(uuid, time);
+    }
+
+    private static final long RETRY_COOLDOWN = 30_000;
+
     public static void updateDiary(
             ServerPlayer owner,
             ItemStack stack,
@@ -48,8 +59,18 @@ public class DiaryUpdateHelper {
         if (!FutureDiaryMod.instance.isAIAvailable())
             return;
 
+        if (System.currentTimeMillis() <
+                retryAfter.getOrDefault(owner.getUUID(), 0L)) {
+            return;
+        }
+
         if (!pending.add(stack))
             return;
+
+        stack.set(
+                ModComponents.DIARY_REFRESH_STATE,
+                false
+        );
 
         try {
             var queryCaster = new OpenRouterQueryCaster(
@@ -57,23 +78,35 @@ public class DiaryUpdateHelper {
                             .getTelemetryMap().get(owner)
             );
 
-            var prompt = queryCaster.buildQuery();
+            var prompt = queryCaster.buildPrompt();
 
             CompletableFuture
                     .supplyAsync(() -> queryCaster.wrapFormatQuery(prompt))
                     .whenComplete((response, error) -> server.execute(() -> {
                         try {
                             if (error != null) {
-                                var diaryFailed = "Diary generation failed";
-                                FutureDiaryMod.instance.logger.error(
-                                        diaryFailed, error
+                                retryAfter.put(
+                                        owner.getUUID(),
+                                        System.currentTimeMillis() + RETRY_COOLDOWN
                                 );
-                                owner.sendSystemMessage(Component.literal(diaryFailed));
+
+                                stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+
+                                FutureDiaryMod.instance.logger.error(
+                                        "Diary generation failed", error
+                                );
+
+                                owner.sendSystemMessage(
+                                        Component.literal(
+                                                "Diary generation failed. Retrying in 30 seconds."
+                                        )
+                                );
+
                                 return;
                             }
 
                             var pages = Arrays.stream(
-                                            response.split("SEPERATOR")
+                                            response.split(Helper.SEPERATION_STRING)
                                     )
                                     .map(String::trim)
                                     .filter(entry -> !entry.isBlank())
@@ -86,10 +119,6 @@ public class DiaryUpdateHelper {
                             );
 
                             stack.set(ModComponents.DIARY_AGE, 0);
-                            stack.set(
-                                    ModComponents.DIARY_REFRESH_STATE,
-                                    false
-                            );
 
                             owner.getInventory().setChanged();
 
@@ -100,6 +129,7 @@ public class DiaryUpdateHelper {
                             FutureDiaryMod.instance.logger.info(msg);
                             Helper.logAndPrint(LogManager.getLogger(), msg,  owner);
 
+                            retryAfter.remove(owner.getUUID());
                         } finally {
                             pending.remove(stack);
                         }
@@ -107,6 +137,14 @@ public class DiaryUpdateHelper {
 
         } catch (Exception e) {
             pending.remove(stack);
+
+            retryAfter.put(
+                    owner.getUUID(),
+                    System.currentTimeMillis() + RETRY_COOLDOWN
+            );
+
+            stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+
             FutureDiaryMod.instance.logger.error(
                     "Failed to initiate diary update", e
             );

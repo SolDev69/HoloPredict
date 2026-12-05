@@ -1,5 +1,6 @@
 package dev.solcraft.mirainikkicraft;
 
+import dev.solcraft.mirainikkicraft.diary.CombatDiary;
 import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
@@ -10,6 +11,7 @@ import dev.solcraft.mirainikkicraft.items.ModItems;
 import dev.solcraft.mirainikkicraft.items.itemgroups.ModItemGroups;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
+import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -50,7 +52,8 @@ public class FutureDiaryMod implements ModInitializer {
     public Logger logger = LogManager.getLogger();
 
     public static Map<DiaryHandling.DiaryArchetypes, DiaryArchetype> archetypeRegistry = Map.of(
-            DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE, new AdventureDiary()
+            DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE, new AdventureDiary(),
+            DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE, new CombatDiary()
     );
     public static FutureDiaryMod instance;
 
@@ -115,7 +118,7 @@ public class FutureDiaryMod implements ModInitializer {
 //                                tel != null,
 //                                player.level().dimension()
 //                        );
-                        var prompt = new OpenRouterQueryCaster(telemetryManager.getTelemetryMap().get(player)).buildQuery();
+                        var prompt = new OpenRouterQueryCaster(telemetryManager.getTelemetryMap().get(player)).buildPrompt();
                         player.sendSystemMessage(Component.literal(prompt));
                         return 1;
                     }))
@@ -127,6 +130,7 @@ public class FutureDiaryMod implements ModInitializer {
                     var stack = inventory.getItem(i);
 
                     if (stack.getItem() instanceof FutureDiaryItem) {
+                        DiaryUpdateHelper.updateRetryAfter(player.getUUID(), 0);
                         stack.set(ModComponents.DIARY_REFRESH_STATE, true);
                     }
                 }
@@ -198,15 +202,21 @@ public class FutureDiaryMod implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.getPlayer();
+
+            var archetypes = FutureDiaryMod.archetypeRegistry.keySet().stream().toList();
+
+            var selected = archetypes.get(
+                    new Random().nextInt(archetypes.size())
+            );
+
+            DiaryHandling.map.put(player, selected);
+
             var tel = new PlayerTelemetry(player);
             telemetryManager.mapTelemetry(player, tel);
-            Random random = new Random();
-//            int randomInt;
-//            do {
-//                randomInt = random.nextInt(0, 2);
-//            } while (randomInt < archetypeRegistry.keySet().stream().toList().toArray().length);
-            int randomInt = random.nextInt(0, archetypeRegistry.keySet().stream().toList().toArray().length);
-            DiaryHandling.map.put(player, archetypeRegistry.keySet().stream().toList().get(randomInt));
+        });
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, sender) -> {
+
         });
     }
 }

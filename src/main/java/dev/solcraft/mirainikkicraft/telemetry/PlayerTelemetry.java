@@ -1,8 +1,11 @@
 package dev.solcraft.mirainikkicraft.telemetry;
 
+import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
+import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
+import dev.solcraft.mirainikkicraft.items.ModComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -25,15 +28,16 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.*;
 
-public class PlayerTelemetry implements BasicTelemetry {
+public class PlayerTelemetry {
     private static final double MIN_STRUCTURE_DETECTION_RADIUS = 128.0;
     private static final double MAX_STRUCTURE_DETECTION_RADIUS = 512.0;
     private static final double MOB_DETECTION_RADIUS = 128.0;
+    private static final double PLAYER_DETECTION_RADIUS = 128.0;
 
     private final Player player;
     private final DiaryArchetype archetype;
     private Inventory inventory;
-    private ServerLevel level;
+    private final ServerLevel level;
     private final Map<String, Integer> structuresVisited = new HashMap<>();
 
     public final Map<String, Integer> getStructuresVisited() {
@@ -49,7 +53,49 @@ public class PlayerTelemetry implements BasicTelemetry {
     public void passTime() {
         time_passed += 1;
     }
-    private MinecraftServer server;
+
+    private final Set<UUID> previousNearbyPlayers = new HashSet<>();
+
+    public void invalidateDiaries() {
+        for (ItemStack stack : player.getInventory()) {
+            if (stack.getItem() instanceof FutureDiaryItem) {
+                stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+            }
+        }
+
+        player.getInventory().setChanged();
+    }
+
+    public boolean hasNearbyPlayers() {
+        return !previousNearbyPlayers.isEmpty();
+    }
+
+    private void updateNearbyPlayers() {
+        if (!(player.level() instanceof ServerLevel currentLevel))
+            return;
+
+        Set<UUID> currentlyNearby = new HashSet<>();
+
+        for (Player other : currentLevel.players()) {
+            if (other == player || other.isSpectator() || !other.isAlive())
+                continue;
+
+            if (player.distanceTo(other) > PLAYER_DETECTION_RADIUS)
+                continue;
+
+            currentlyNearby.add(other.getUUID());
+        }
+
+        boolean nearbyPlayersChanged =
+                !currentlyNearby.equals(previousNearbyPlayers);
+
+        previousNearbyPlayers.clear();
+        previousNearbyPlayers.addAll(currentlyNearby);
+
+        if (nearbyPlayersChanged) {
+            invalidateDiaries();
+        }
+    }
 
     public static class PlayerBehaviorProfile {
         private ServerStatsCounter stats;
@@ -73,7 +119,6 @@ public class PlayerTelemetry implements BasicTelemetry {
             return list;
         }
 
-        private int distanceWalked = 0; // Temporary value
         protected PlayerBehaviorProfile(Player player) {
             this.player = player;
             var level = player.level();
@@ -97,9 +142,10 @@ public class PlayerTelemetry implements BasicTelemetry {
         this.player = player;
         this.inventory = player.getInventory();
         this.level = (ServerLevel) player.level();
-        this.server = level.getServer();
         this.profile = new PlayerBehaviorProfile(player);
-        this.archetype = new AdventureDiary();
+        this.archetype = FutureDiaryMod.archetypeRegistry.get(
+                DiaryHandling.map.get(player)
+        );
     }
 
     private final Map<String, Integer> mobEncounters = new HashMap<>();
@@ -366,8 +412,6 @@ public class PlayerTelemetry implements BasicTelemetry {
                 .append(playerAttacks);
     }
 
-
-    @Override
     public String collectTelemetry() {
         StringJoiner builderJoiner = new StringJoiner("; ");
         StringJoiner joiner = new StringJoiner(", ");
@@ -392,24 +436,20 @@ public class PlayerTelemetry implements BasicTelemetry {
         StringBuilder chain9 = buildChain9();
         StringBuilder survival = buildSurvivalChain();
         StringBuilder mobEncounters = buildMobChain();
-        if (archetype.archetype.equals(DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE)) {
-            return builderJoiner.
-                    add(chain1).
-                    add(chain2).
-                    add(chain3).
-                    add(chain4).
-                    add(chain5).
-                    add(chain7).
-                    add(chain8).
-                    add(chain9).
+        return builderJoiner.
+                add(chain1).
+                add(chain2).
+                add(chain3).
+                add(chain4).
+                add(chain5).
+                add(chain7).
+                add(chain8).
+                add(chain9).
 //                    add(", because we are the DISCOVERY archetype, do not include warnings about nearby players unless the result is a DEAD_END, ").
-                    add(buildPvPChain()).
-                    add(survival).
-                    add(mobEncounters).
-                    toString();
-        } else {
-            return null;
-        }
+                add(buildPvPChain()).
+                add(survival).
+                add(mobEncounters).
+                toString();
     }
 
     private String getDayPhase(long time) {
@@ -433,6 +473,7 @@ public class PlayerTelemetry implements BasicTelemetry {
         previousPosition = currentPosition;
 
         updateMobEncounters();
+        updateNearbyPlayers();
     }
 
     private final Random localRandom = new Random();
@@ -502,7 +543,6 @@ public class PlayerTelemetry implements BasicTelemetry {
         );
 
         int detected = 0;
-        double radius = 32.0;
 
         if (!(player.level() instanceof ServerLevel currentLevel)) {
             return chain.append("Unavailable.");
@@ -513,9 +553,17 @@ public class PlayerTelemetry implements BasicTelemetry {
                 continue;
             }
 
+            if (!other.isAlive()) {
+                continue;
+            }
+
+            if (!level.getServer().getPlayerList().getPlayers().contains(other)) {
+                continue;
+            }
+
             double distance = player.distanceTo(other);
 
-            if (distance > radius) {
+            if (distance > PLAYER_DETECTION_RADIUS) {
                 continue;
             }
 

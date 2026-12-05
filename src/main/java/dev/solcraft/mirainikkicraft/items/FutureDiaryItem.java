@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -16,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.WrittenBookItem;
+import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -47,8 +49,9 @@ public class FutureDiaryItem extends WrittenBookItem {
         return InteractionResult.SUCCESS;
     }
 
-    private static final long AGE_INTERVAL = ticks(20);
-    private static final int REFRESH_INTERVAL = 3;
+    private static final long AGE_INTERVAL = ticks(5);
+    private static final int REFRESH_INTERVAL = 12;
+    private static final int NEARBY_PLAYER_REFRESH_INTERVAL = 6;
 
     @Override
     public void inventoryTick(
@@ -62,15 +65,44 @@ public class FutureDiaryItem extends WrittenBookItem {
         if (!(entity instanceof ServerPlayer player))
             return;
 
+        if (DiaryUpdateHelper.isPending(stack))
+            return;
+
+        var content = stack.getOrDefault(
+                DataComponents.WRITABLE_BOOK_CONTENT,
+                WritableBookContent.EMPTY
+        );
+
+        boolean empty = content.pages().isEmpty()
+                || content.pages().stream()
+                .allMatch(page -> page.raw().isBlank());
+
+        if (empty) {
+            stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+        }
+
         int age = stack.getOrDefault(ModComponents.DIARY_AGE, 0);
 
         if (entity.tickCount % AGE_INTERVAL == 0) {
             stack.set(ModComponents.DIARY_AGE, ++age);
         }
 
-        if (age >= REFRESH_INTERVAL) {
+        var telemetry = FutureDiaryMod.telemetryManager
+                .getTelemetryMap().get(player);
+
+        boolean nearbyPlayers = telemetry != null
+                && telemetry.hasNearbyPlayers();
+
+        int refreshInterval = nearbyPlayers
+                ? NEARBY_PLAYER_REFRESH_INTERVAL
+                : REFRESH_INTERVAL;
+
+        if (age >= refreshInterval) {
             stack.set(ModComponents.DIARY_REFRESH_STATE, true);
         }
+
+        if (DiaryUpdateHelper.isPending(stack))
+            return;
 
         if (FutureDiaryMod.instance.isAIAvailable()
                 && stack.getOrDefault(ModComponents.DIARY_REFRESH_STATE, false)) {
