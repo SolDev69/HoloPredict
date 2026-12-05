@@ -20,5 +20,15 @@ public class ModComponents {
                             .build()
             );
 
+    public static final DataComponentType<Boolean> DIARY_REFRESH_STATE =
+            Registry.register(
+                    BuiltInRegistries.DATA_COMPONENT_TYPE,
+                    FutureDiaryMod.id("refresh_state"),
+                    DataComponentType.<Boolean>builder()
+                            .persistent(Codec.BOOL)
+                            .networkSynchronized(ByteBufCodecs.BOOL)
+                            .build()
+            );
+
     public static void initialize() {}
 }

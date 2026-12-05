@@ -1,10 +1,10 @@
 package dev.solcraft.mirainikkicraft.client;
 
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
-import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 
+import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -15,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.WritableBookContent;
 
 import java.util.ArrayList;
-import java.util.Objects;
 
 public class FutureDiaryScreen extends BookViewScreen {
 
@@ -51,52 +50,41 @@ public class FutureDiaryScreen extends BookViewScreen {
                 WritableBookContent.EMPTY
         );
 
+        boolean empty = content.pages().isEmpty()
+                || content.pages().stream()
+                .allMatch(page -> page.raw().isBlank());
+
+        int age = stack.getOrDefault(ModComponents.DIARY_AGE, 0);
+
+        boolean refreshState = stack.getOrDefault(
+                ModComponents.DIARY_REFRESH_STATE, false
+        );
+
+        if (FutureDiaryMod.instance.isAIAvailable()) {
+            if (refreshState || age >= 5000 || empty) {
+                DiaryUpdateHelper.updateDiary(owner, stack);
+            }
+        }
+
+        // Retrieve the NEW content after generation.
+        content = stack.getOrDefault(
+                DataComponents.WRITABLE_BOOK_CONTENT,
+                WritableBookContent.EMPTY
+        );
+
         var pages = new ArrayList<>(
                 content.pages().stream()
                         .map(Filterable::raw)
                         .toList()
         );
 
-        if (pages.size() == 1 && pages.getFirst().isEmpty()) {
+        if (!FutureDiaryMod.instance.isAIAvailable() && empty) {
             pages.clear();
-        }
-
-        if (FutureDiaryMod.instance.isAIAvailable()) {
-            var age = Objects.requireNonNullElse(
-                    stack.get(ModComponents.DIARY_AGE), 0
-            );
-
-            if (age >= 5000 || pages.isEmpty()) {
-                var queryCaster = OpenRouterQueryCaster.getInstance(
-                        FutureDiaryMod.telemetryManager.getTelemetryMap().get(owner)
-                );
-
-                var entries = queryCaster.wrapFormatQuery()
-                        .split("SEPERATOR");
-
-                pages.clear();
-
-                for (String entry : entries) {
-                    pages.add(entry.trim());
-                }
-
-                stack.set(ModComponents.DIARY_AGE, 0);
-            }
-        } else if (pages.isEmpty()) {
             pages.add("""
-                    ERROR: AI is not available.
-                    Please set MNC_TOKEN to a valid OpenRouter API key.
-                    """);
+                ERROR: AI is not available.
+                Please set MNC_TOKEN to a valid OpenRouter API key.
+                """);
         }
-
-        stack.set(
-                DataComponents.WRITABLE_BOOK_CONTENT,
-                new WritableBookContent(
-                        pages.stream()
-                                .map(Filterable::passThrough)
-                                .toList()
-                )
-        );
 
         setBookAccess(new BookAccess(
                 pages.stream()

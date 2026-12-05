@@ -4,11 +4,13 @@ import dev.solcraft.mirainikkicraft.io.OpenRouterQueryCaster;
 import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
+import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import dev.solcraft.mirainikkicraft.items.ModItems;
 import dev.solcraft.mirainikkicraft.items.itemgroups.ModItemGroups;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
+import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -115,8 +117,22 @@ public class FutureDiaryMod implements ModInitializer {
                         var prompt = new OpenRouterQueryCaster(telemetryManager.getTelemetryMap().get(player)).buildQuery();
                         player.sendSystemMessage(Component.literal(prompt));
                         return 1;
-                    })))
-            );
+                    }))
+            ).then(Commands.literal("refresh").executes(context -> {
+                var player = context.getSource().getPlayerOrException();
+                var inventory = player.getInventory();
+
+                for (int i = 0; i < inventory.getContainerSize(); i++) {
+                    var stack = inventory.getItem(i);
+
+                    if (stack.getItem() instanceof FutureDiaryItem) {
+                        stack.set(ModComponents.DIARY_REFRESH_STATE, true);
+                    }
+                }
+
+                inventory.setChanged();
+                return 1;
+            })));
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();

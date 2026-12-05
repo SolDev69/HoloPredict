@@ -1,6 +1,7 @@
 package dev.solcraft.mirainikkicraft.items;
 
 import com.mojang.logging.LogUtils;
+import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -53,17 +54,20 @@ public class FutureDiaryItem extends WrittenBookItem {
     ) {
         super.inventoryTick(stack, level, entity, slot);
 
-        if (!(entity instanceof ServerPlayer))
+        if (!(entity instanceof ServerPlayer player))
             return;
 
-        if (entity.tickCount % AGE_INTERVAL != 0)
-            return;
+        if (entity.tickCount % AGE_INTERVAL == 0) {
+            int age = stack.getOrDefault(
+                    ModComponents.DIARY_AGE, 0
+            ) + 1;
 
-        int age = stack.getOrDefault(
-                ModComponents.DIARY_AGE, 0
-        ) + 1;
+            stack.set(ModComponents.DIARY_AGE, age);
+            LOGGER.info("{}", age);
+        }
 
-        stack.set(ModComponents.DIARY_AGE, age);
-        LOGGER.info("{}", age);
+        if (stack.getOrDefault(ModComponents.DIARY_REFRESH_STATE, true)) {
+            DiaryUpdateHelper.updateDiary(player, stack);
+        }
     }
 }
