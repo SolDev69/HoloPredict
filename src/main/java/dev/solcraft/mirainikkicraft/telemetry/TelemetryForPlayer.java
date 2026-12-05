@@ -2,6 +2,7 @@ package dev.solcraft.mirainikkicraft.telemetry;
 
 import dev.solcraft.mirainikkicraft.diary.AdventureDiary;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
+import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -278,15 +279,23 @@ public class TelemetryForPlayer implements BasicTelemetry {
         chain8.append("This player has the following statistics according to Minecraft: ")
                 .append(profile.compileStats());
 
-        return builderJoiner.
-                add(chain1).
-                add(chain2).
-                add(chain3).
-                add(chain4).
-                add(chain5).
-                add(chain7).
-                add(chain8).
-                toString();
+
+        @SuppressWarnings("unused") StringBuilder chain9 = buildChain9();
+        StringBuilder survival = buildSurvivalChain();
+        if (archetype.archetype.equals(DiaryHandling.DiaryArchetypes.DISCOVERY)) {
+            return builderJoiner.
+                    add(chain1).
+                    add(chain2).
+                    add(chain3).
+                    add(chain4).
+                    add(chain5).
+                    add(chain7).
+                    add(chain8).
+                    add(survival).
+                    toString();
+        } else {
+            return null;
+        }
     }
 
     public void updatePlayerDataInfo() {
@@ -317,6 +326,74 @@ public class TelemetryForPlayer implements BasicTelemetry {
         chain7.append("Current default clock: ");
         chain7.append(formatTime(level.getDefaultClockTime()+getOffset()));
         return chain7;
+    }
+
+    private StringBuilder buildChain9() {
+        StringBuilder chain = new StringBuilder(
+                "Nearby players: "
+        );
+
+        int detected = 0;
+        double radius = 32.0;
+
+        if (!(player.level() instanceof ServerLevel currentLevel)) {
+            return chain.append("Unavailable.");
+        }
+
+        for (Player other : currentLevel.players()) {
+            if (other == player || other.isSpectator()) {
+                continue;
+            }
+
+            double distance = player.distanceTo(other);
+
+            if (distance > radius) {
+                continue;
+            }
+
+            detected++;
+
+            chain.append("\nPlayer: ")
+                    .append(other.getName().getString())
+                    .append(", Distance: ")
+                    .append(Math.round(distance))
+                    .append(" blocks")
+                    .append(", Health: ")
+                    .append(other.getHealth())
+                    .append("/")
+                    .append(other.getMaxHealth())
+                    .append(", Armor: ")
+                    .append(other.getArmorValue())
+                    .append(", Main hand: ")
+                    .append(other.getMainHandItem()
+                            .getHoverName().getString())
+                    .append(", Offhand: ")
+                    .append(other.getOffhandItem()
+                            .getHoverName().getString())
+                    .append(", Sprinting: ")
+                    .append(other.isSprinting())
+                    .append(", Crouching: ")
+                    .append(other.isCrouching());
+        }
+
+        if (detected == 0) {
+            chain.append("None detected.");
+        }
+
+        return chain;
+    }
+
+    private StringBuilder buildSurvivalChain() {
+        return new StringBuilder()
+                .append("Health: ").append(player.getHealth())
+                .append("/").append(player.getMaxHealth())
+                .append(", Armor: ").append(player.getArmorValue())
+                .append(", Hunger: ")
+                .append(player.getFoodData().getFoodLevel())
+                .append(", On fire: ").append(player.isOnFire())
+                .append(", Air supply: ").append(player.getAirSupply())
+                .append(", Fall distance: ").append(player.fallDistance)
+                .append(", Active effects: ").append(player.getActiveEffects());
     }
 
     public @NonNull String formatTime(long timeOfDay) {

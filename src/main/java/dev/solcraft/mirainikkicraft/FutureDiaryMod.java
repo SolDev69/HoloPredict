@@ -6,6 +6,7 @@ import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.items.ModComponents;
 import dev.solcraft.mirainikkicraft.items.ModItems;
+import dev.solcraft.mirainikkicraft.items.itemgroups.ModItemGroups;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
 import net.fabricmc.api.ModInitializer;
@@ -75,6 +76,8 @@ public class FutureDiaryMod implements ModInitializer {
 
         logger.info("Loaded items");
 
+        ModItemGroups.register();
+        logger.info("Loaded groups");
         logger.info("Loading commands");
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 

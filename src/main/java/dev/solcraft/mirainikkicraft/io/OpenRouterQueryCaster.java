@@ -5,6 +5,7 @@ import dev.solcraft.mirainikkicraft.CSVProcessor;
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
+import dev.solcraft.mirainikkicraft.diary.DiaryNode;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryForPlayer;
 import dev.solcraft.mirainikkicraft.telemetry.TelemetryManager;
 
@@ -14,6 +15,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.stream.Collectors;
 
 public class OpenRouterQueryCaster {
 
@@ -67,26 +69,74 @@ public class OpenRouterQueryCaster {
         EXAMPLE ENTRIES:
         """.formatted(telemetryForPlayer.collectTelemetry(), DiaryHandling.map.get(telemetryForPlayer.getPlayer()));
         builder.append(header);
-        List<String> entries;
+        List<DiaryNode> entries;
+
         try {
-            entries = new ArrayList<>(CSVProcessor.getInstance().getEntries(archetype.getArchetype()));
+            entries = CSVProcessor.getInstance()
+                    .getEntries(archetype.getArchetype());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
-        Collections.shuffle(entries);
 
-        List<String> examples = entries.subList(
-                0,
-                Math.min(5, entries.size())
-        );
+        var trees = entries.stream()
+                .collect(Collectors.groupingBy(DiaryNode::day));
 
-        builder.append(String.join("\n", examples)).append('\n');
+        var examples = new ArrayList<>(trees.values());
+
+        Collections.shuffle(examples);
+
+        for (var tree : examples.subList(
+                0, Math.min(5, examples.size()))) {
+
+            builder.append("\nPREDICTION TREE:\n");
+
+            tree.stream()
+                    .sorted(Comparator.comparingInt(DiaryNode::nodeIndex))
+                    .forEach(node -> {
+                        builder.append(String.format(
+                                "Node %d | Parent %d | Distance from DEAD END: %d | [%s] %s%n",
+                                node.nodeIndex(),
+                                node.parentIndex(),
+                                node.distanceFromDeadEnd(),
+                                node.timestamp(),
+                                node.text()
+                        ));
+                    });
+        }
         var tail = String.format(
                 """   
                 FORMAT: 
                 Format the diary entries like             
                 '[AB:CD] ENTRY'
                 Where AB:CD represents the time.
+                
+                DEAD ENDS: 
+                If the player's predicted future includes their death,
+                append the exact marker DEAD_END to the fatal entry.
+                
+                Do not generate a DEAD_END unless the available telemetry
+                indicates a credible risk of death.
+                
+                A DEAD_END represents the most likely future if the
+                player continues their current course of action.
+                
+                If a DEAD_END is predicted, do not generate any further diary entries.
+                
+                Predictions may change when the player's circumstances change.
+                
+                DEAD END VALIDATION:
+                - Only append DEAD_END if the entry explicitly describes
+                  the player's death.
+                - Encountering hostile entities is NOT a DEAD END.
+                - Taking damage is NOT a DEAD END.
+                - Being in a dangerous environment is NOT a DEAD END.
+                - A possible fatal branch does not mean that death is
+                  the most likely outcome.
+                - Prefer nonfatal outcomes when there is insufficient
+                  evidence to predict death.
+                - A DEAD END must be supported by current telemetry,
+                  not merely by the provided example trees.
+                
                 OUTPUT:
                 Return %s diary entries seperated by the word "SEPERATOR"
                 """,

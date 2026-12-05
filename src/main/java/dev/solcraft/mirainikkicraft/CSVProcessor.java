@@ -1,6 +1,7 @@
 package dev.solcraft.mirainikkicraft;
 
 import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
+import dev.solcraft.mirainikkicraft.diary.DiaryNode;
 import net.fabricmc.loader.api.FabricLoader;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -31,7 +32,7 @@ public class CSVProcessor {
     }
 
     private CSVProcessor() {
-        this.dataset = "holon_dataset.csv";
+        this.dataset = "mnc_branch_predictions.csv";
         this.holonDataPath = buildPath();
     }
 
@@ -55,8 +56,12 @@ public class CSVProcessor {
         return entries;
     }
 
-    public List<String> getEntries(DiaryHandling.DiaryArchetypes archetype) throws IOException {
-        List<String> entries = new ArrayList<>();
+    public List<DiaryNode> getEntries(
+            DiaryHandling.DiaryArchetypes archetype
+    ) throws IOException {
+
+        List<DiaryNode> entries = new ArrayList<>();
+
         try (
                 Reader configReader = Files.newBufferedReader(holonDataPath);
                 CSVParser parser = CSVFormat.DEFAULT
@@ -67,12 +72,34 @@ public class CSVProcessor {
                         .parse(configReader)
         ) {
             for (CSVRecord record : parser) {
-                if (archetype.toString().equals(record.get("archetype")))
-                    if (Integer.parseInt(record.get("dead_end")) < 2)
-                        entries.add(record.get("text"));
+                if (!archetype.toString().equals(record.get("archetype")))
+                    continue;
+
+                entries.add(new DiaryNode(
+                        Integer.parseInt(record.get("day")),
+                        record.get("timestamp"),
+                        record.get("text"),
+                        Integer.parseInt(record.get("distance_from_dead_end")),
+                        archetype,
+                        Integer.parseInt(record.get("node_index"))
+                ));
             }
         }
+
         return entries;
+    }
+
+    public List<DiaryNode> getBranches(
+            List<DiaryNode> entries,
+            DiaryNode current
+    ) {
+        return entries.stream()
+                .filter(node -> node.day() == current.day())
+                .filter(node ->
+                        node.nodeIndex() == current.leftChildIndex()
+                                || node.nodeIndex() == current.rightChildIndex()
+                )
+                .toList();
     }
 
     public List<String> getEntries(int threatLevel) throws IOException {
