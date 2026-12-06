@@ -22,6 +22,8 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -140,39 +142,29 @@ public class FutureDiaryMod implements ModInitializer {
             })));
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register(
-                (entity, source, baseDamage, damage, blocked) -> {
+                (entity, source, baseDamageTaken, damageTaken, blocked) -> {
+
                     if (!(entity instanceof ServerPlayer victim))
                         return;
 
-                    if (!(source.getEntity() instanceof Player attacker))
+                    if (!(source.getEntity() instanceof LivingEntity attacker))
+                        return;
+
+                    if (!(attacker instanceof Mob || attacker instanceof Player))
                         return;
 
                     if (attacker == victim)
                         return;
 
                     var telemetry = telemetryManager
-                            .getTelemetryMap().get(victim);
+                            .getTelemetryMap()
+                            .get(victim);
 
                     if (telemetry == null)
                         return;
 
-                    boolean shouldRefresh =
-                            telemetry.recordPlayerAttack(attacker);
-
-                    if (shouldRefresh) {
-                        for (var stack : victim.getInventory()) {
-                            if (stack.getItem() instanceof FutureDiaryItem) {
-                                stack.set(
-                                        ModComponents.DIARY_REFRESH_STATE,
-                                        true
-                                );
-                            }
-                        }
-
-                        victim.getInventory().setChanged();
-                    }
-                }
-        );
+                    telemetry.recordHit(attacker, damageTaken);
+                });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             long tick = server.getTickCount();

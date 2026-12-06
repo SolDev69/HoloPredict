@@ -16,6 +16,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.ServerStatsCounter;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -113,6 +114,9 @@ public class PlayerTelemetry {
             List<String> list = new ArrayList<>();
             for (var stat : BuiltInRegistries.CUSTOM_STAT) {
                 int value = stats.getValue(Stats.CUSTOM, stat);
+
+                if (value == 0)
+                    continue;
 
                 list.add(stat + ": " + value);
             }
@@ -362,54 +366,56 @@ public class PlayerTelemetry {
         return result;
     }
 
-    private static final int PVP_TIMEOUT = 200;
-    private static final int PVP_REFRESH_COOLDOWN = 200;
+    private static final int ATTACK_TIMEOUT = 200;
 
     private String lastAttacker = null;
+    private String lastAttackerType = null;
     private int lastAttackTick;
-    private int lastPvPRefreshTick = -PVP_REFRESH_COOLDOWN;
+    private float lastDamageTaken;
 
-    private final Map<String, Integer> playerAttacks =
+    private final Map<String, Integer> attacksReceived =
             new HashMap<>();
 
-    public boolean recordPlayerAttack(Player attacker) {
-        String name = attacker.getName().getString();
+    public void recordHit(LivingEntity attacker, float damage) {
+        lastAttacker = attacker.getName().getString();
 
-        boolean newEncounter = !isUnderPlayerAttack();
+        lastAttackerType = BuiltInRegistries.ENTITY_TYPE
+                .getKey(attacker.getType())
+                .toString();
 
-        lastAttacker = name;
         lastAttackTick = player.tickCount;
+        lastDamageTaken = damage;
 
-        playerAttacks.merge(name, 1, Integer::sum);
+        String key = attacker instanceof Player
+                ? lastAttacker
+                : lastAttackerType;
 
-        if (newEncounter ||
-                player.tickCount - lastPvPRefreshTick
-                        >= PVP_REFRESH_COOLDOWN) {
+        attacksReceived.merge(key, 1, Integer::sum);
 
-            lastPvPRefreshTick = player.tickCount;
-            return true;
-        }
-
-        return false;
+        invalidateDiaries();
     }
 
-    public boolean isUnderPlayerAttack() {
+    public boolean isUnderAttack() {
         return lastAttacker != null
-                && player.tickCount - lastAttackTick < PVP_TIMEOUT;
+                && player.tickCount - lastAttackTick < ATTACK_TIMEOUT;
     }
 
-    private StringBuilder buildPvPChain() {
+    private StringBuilder buildAttackChain() {
         return new StringBuilder()
-                .append("Currently under player attack: ")
-                .append(isUnderPlayerAttack())
+                .append("Recently attacked: ")
+                .append(isUnderAttack())
                 .append("; Last attacker: ")
                 .append(lastAttacker == null ? "None" : lastAttacker)
-                .append("; Seconds since last player attack: ")
+                .append("; Attacker type: ")
+                .append(lastAttackerType == null ? "None" : lastAttackerType)
+                .append("; Last reported damage: ")
+                .append(lastDamageTaken)
+                .append("; Seconds since last attack: ")
                 .append(lastAttacker == null
                         ? "N/A"
                         : (player.tickCount - lastAttackTick) / 20)
-                .append("; Historical player attacks received: ")
-                .append(playerAttacks);
+                .append("; Historical attacks received: ")
+                .append(attacksReceived);
     }
 
     public String collectTelemetry() {
@@ -446,7 +452,7 @@ public class PlayerTelemetry {
                 add(chain8).
                 add(chain9).
 //                    add(", because we are the DISCOVERY archetype, do not include warnings about nearby players unless the result is a DEAD_END, ").
-                add(buildPvPChain()).
+                add(buildAttackChain()).
                 add(survival).
                 add(mobEncounters).
                 toString();

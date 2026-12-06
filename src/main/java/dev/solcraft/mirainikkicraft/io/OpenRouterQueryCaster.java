@@ -24,16 +24,35 @@ public class OpenRouterQueryCaster {
     public DiaryArchetype getArchetype() {
         return archetype;
     }
-    private static String formatPrediction(String response) {
-        var root = JsonParser.parseString(response).getAsJsonObject();
+    private static String formatPrediction(String response)
+            throws IOException {
 
-        return root
-                .getAsJsonArray("choices")
-                .get(0)
-                .getAsJsonObject()
-                .getAsJsonObject("message")
-                .get("content")
-                .getAsString();
+        var root = JsonParser.parseString(response).getAsJsonObject();
+        var choices = root.getAsJsonArray("choices");
+
+        if (choices == null || choices.isEmpty()) {
+            throw new IOException(
+                    "OpenRouter returned no choices: " + root
+            );
+        }
+
+        var choice = choices.get(0).getAsJsonObject();
+        var message = choice.getAsJsonObject("message");
+        var content = message == null ? null : message.get("content");
+
+        if (content == null || content.isJsonNull()) {
+            throw new IOException(
+                    "OpenRouter returned null content: " + root
+            );
+        }
+
+        String prediction = content.getAsString();
+
+        if (prediction.isBlank()) {
+            throw new IOException("OpenRouter returned empty content");
+        }
+
+        return prediction;
     }
 
 //    private final TelemetryManager telemetryManager = FutureDiaryMod.telemetryManager;
@@ -49,7 +68,7 @@ public class OpenRouterQueryCaster {
             DIARY ARCHETYPE:
             %s
             PREDICTION RULES:
-            - Predict plausible future events within the next 30 Minecraft seconds.
+            - Predict plausible future events within the next 60 Minecraft seconds.
             - Predictions are not guaranteed and may change with circumstances.
             - Write in first-person, past tense, as if recalling the predicted future.
             - Keep each entry concise, preferably one sentence.
@@ -102,14 +121,19 @@ public class OpenRouterQueryCaster {
 
         var tail = """
             DEAD END RULES:
-            - DEAD_END represents a predicted event where the diary owner dies.
-            - Only append DEAD_END if the entry explicitly describes death.
-            - Death must be a credible outcome supported by current telemetry.
-            - Hostile encounters, damage, and dangerous environments alone are not DEAD_END events.
-            - A possible fatal branch does not imply a likely fatal outcome.
-            - Prefer nonfatal outcomes when evidence is insufficient.
-            - Never predict death solely because an example contains a fatal branch.
+            - DEAD_END represents a predicted future in which the diary owner dies.
+            - Predict a DEAD_END when continuing the player's current course of
+              action could realistically result in imminent death.
+            - Consider health, armor, weapons, recent damage, hostile mobs,
+              enemy proximity, and opportunities for escape.
+            - Multiple simultaneous threats significantly increase fatality risk.
+            - Low health combined with an active threat strongly favors a DEAD_END.
+            - Do not require death to be inevitable.
+            - Do not assume the player will successfully evade every threat.
+            - Mere proximity to a hostile mob does not justify a DEAD_END.
+            - Only append DEAD_END to an entry explicitly describing death.
             - Stop generating entries after a DEAD_END.
+            - A DEAD_END may be prevented by the player changing their actions.
             PLAYER VALIDATION:
             - Mention at least one nearby player if any are detected.
             - Never invent player names or copy names from examples.
@@ -138,7 +162,8 @@ public class OpenRouterQueryCaster {
         } else {
             HashMap<String, Object> map = new HashMap<>();
             map.put("model", "openai/gpt-6-luna");
-            map.put("max_tokens", 256);
+            map.put("max_tokens", 1024);
+            map.put("reasoning", Map.of("effort", "none"));
             HashMap<String, String> messages = new HashMap<>();
             messages.put("role", "user");
             messages.put("content", query);
