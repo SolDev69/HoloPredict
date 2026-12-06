@@ -30,8 +30,8 @@ import net.minecraft.world.entity.MobCategory;
 import java.util.*;
 
 public class PlayerTelemetry {
-    private static final double MIN_STRUCTURE_DETECTION_RADIUS = 128.0;
-    private static final double MAX_STRUCTURE_DETECTION_RADIUS = 512.0;
+    private static final double MIN_STRUCTURE_DETECTION_RADIUS = 512.0;
+    private static final double MAX_STRUCTURE_DETECTION_RADIUS = 4096.0;
     private static final double MOB_DETECTION_RADIUS = 128.0;
     private static final double PLAYER_DETECTION_RADIUS = 128.0;
 
@@ -40,6 +40,8 @@ public class PlayerTelemetry {
     private Inventory inventory;
     private final ServerLevel level;
     private final Map<String, Integer> structuresVisited = new HashMap<>();
+
+
 
     public final Map<String, Integer> getStructuresVisited() {
         return structuresVisited;
@@ -94,6 +96,64 @@ public class PlayerTelemetry {
         previousNearbyPlayers.addAll(currentlyNearby);
 
         if (nearbyPlayersChanged) {
+            invalidateDiaries();
+        }
+    }
+
+
+    private record StructureEncounter(
+            String dimension,
+            String type,
+            long chunkPos
+    ) {}
+
+
+    private final Set<StructureEncounter> discoveredStructures =
+            new HashSet<>();
+
+    private void updateStructureEncounters() {
+        if (!(player.level() instanceof ServerLevel currentLevel))
+            return;
+
+        Registry<Structure> registry = currentLevel.registryAccess()
+                .lookupOrThrow(Registries.STRUCTURE);
+
+        HolderSet<Structure> targets = HolderSet.direct(
+                new ArrayList<>(registry.listElements().toList())
+        );
+
+        var current = currentLevel.structureManager()
+                .getStructureWithPieceAt(
+                        player.blockPosition(),
+                        targets
+                );
+
+        if (!current.isValid()) {
+            currentStructure = null;
+            return;
+        }
+
+        var structureId = registry.getKey(current.getStructure());
+
+        String structureName = structureId == null
+                ? "unknown"
+                : structureId.toString();
+
+        currentStructure = structureName;
+
+        var encounter = new StructureEncounter(
+                currentLevel.dimension().toString(),
+                structureName,
+                current.getChunkPos().pack()
+        );
+
+        if (discoveredStructures.add(encounter)) {
+            structuresVisited.merge(
+                    structureName,
+                    1,
+                    Integer::sum
+            );
+
             invalidateDiaries();
         }
     }
@@ -345,7 +405,14 @@ public class PlayerTelemetry {
                         .append(nearest.getSecond().getRegisteredName())
                         .append(" (")
                         .append(Math.round(distance))
-                        .append(" blocks away horizontally). ");
+                        .append(" blocks away horizontally)")
+                        .append(" at coordinates (X: ")
+                        .append(structurePos.getX())
+                        .append(", Y: ")
+                        .append(structurePos.getY())
+                        .append(", Z: ")
+                        .append(structurePos.getZ())
+                        .append("). ");
             } else {
                 result.append("No structures detected within ")
                         .append((int) detectionRadius)
@@ -480,6 +547,7 @@ public class PlayerTelemetry {
 
         updateMobEncounters();
         updateNearbyPlayers();
+        updateStructureEncounters();
     }
 
     private final Random localRandom = new Random();
