@@ -4,9 +4,13 @@ import com.google.gson.JsonParser;
 import dev.solcraft.mirainikkicraft.CSVProcessor;
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
 import dev.solcraft.mirainikkicraft.diary.DiaryArchetype;
+import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.diary.DiaryNode;
+import dev.solcraft.mirainikkicraft.items.FutureDiaryItem;
+import dev.solcraft.mirainikkicraft.items.ModComponents;
 import dev.solcraft.mirainikkicraft.telemetry.PlayerTelemetry;
 import dev.solcraft.mirainikkicraft.utilities.Helper;
+import net.minecraft.world.item.ItemStack;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,6 +20,9 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
+
+import static dev.solcraft.mirainikkicraft.FutureDiaryMod.archetypeRegistry;
+import static dev.solcraft.mirainikkicraft.diary.DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE;
 
 public class OpenRouterQueryCaster {
     public static final String Caster = "Blaster";
@@ -60,6 +67,10 @@ public class OpenRouterQueryCaster {
 
     public String buildPrompt() {
         StringBuilder builder = new StringBuilder();
+
+        if (playerTelemetry == null) {
+            throw new RuntimeException("Player telemetry uninitialized");
+        }
 
         var header = """
             You are HOLON, an AI-powered Future Diary from Mirai Nikki.
@@ -151,9 +162,21 @@ public class OpenRouterQueryCaster {
         return output;
     }
 
+    /**
+     * @author Mike
+     * @param playerTelemetry
+     * @param stack
+     */
+    public OpenRouterQueryCaster(PlayerTelemetry playerTelemetry, ItemStack stack) {
+        this.playerTelemetry = playerTelemetry;
+        this.archetype = archetypeRegistry.get(
+                stack.getOrDefault(ModComponents.DIARY_ARCHETYPE, ADVENTURE_ARCHETYPE)
+        );
+    }
+
     public OpenRouterQueryCaster(PlayerTelemetry playerTelemetry) {
         this.playerTelemetry = playerTelemetry;
-        this.archetype = playerTelemetry.getArchetype();
+        this.archetype = archetypeRegistry.get(ADVENTURE_ARCHETYPE);
     }
 
     public String query(String query) throws IOException {

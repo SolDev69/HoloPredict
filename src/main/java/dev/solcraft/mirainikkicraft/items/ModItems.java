@@ -1,12 +1,14 @@
 package dev.solcraft.mirainikkicraft.items;
 
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
+import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.WritableBookContent;
 
 import java.util.function.Function;
@@ -26,6 +28,20 @@ public class ModItems {
                     ModComponents.DIARY_REFRESH_STATE,
                     true
             )
+    );
+
+    public static ItemStack generateFutureDiary(DiaryHandling.DiaryArchetypes archetype) {
+        ItemStack stack = new ItemStack(FUTURE_DIARY);
+        stack.set(ModComponents.DIARY_ARCHETYPE, archetype);
+        return stack;
+    }
+
+    ItemStack adventureDiary = ModItems.generateFutureDiary(
+            DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE
+    );
+
+    ItemStack combatDiary = ModItems.generateFutureDiary(
+            DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE
     );
 
     private static <T extends Item> T register(

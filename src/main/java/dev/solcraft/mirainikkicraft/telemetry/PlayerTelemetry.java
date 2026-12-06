@@ -36,7 +36,6 @@ public class PlayerTelemetry {
     private static final double PLAYER_DETECTION_RADIUS = 128.0;
 
     private final Player player;
-    private final DiaryArchetype archetype;
     private Inventory inventory;
     private final ServerLevel level;
     private final Map<String, Integer> structuresVisited = new HashMap<>();
@@ -207,9 +206,6 @@ public class PlayerTelemetry {
         this.inventory = player.getInventory();
         this.level = (ServerLevel) player.level();
         this.profile = new PlayerBehaviorProfile(player);
-        this.archetype = FutureDiaryMod.archetypeRegistry.get(
-                DiaryHandling.map.get(player)
-        );
     }
 
     private final Map<String, Integer> mobEncounters = new HashMap<>();
@@ -266,9 +262,6 @@ public class PlayerTelemetry {
         nearbyMobs = List.copyOf(observations);
     }
 
-    public DiaryArchetype getArchetype() {
-        return archetype;
-    }
 
     public static Inventory getInventory(Player player) {
         return player.getInventory();
@@ -279,7 +272,7 @@ public class PlayerTelemetry {
     }
 
 
-    private String getPlayerString() {
+    private static String getPlayerString(Player player) {
         return "Player (" + player.getName().getString() + ") ";
     }
 
@@ -303,13 +296,13 @@ public class PlayerTelemetry {
                 }
             }
             if (!joiner.toString().isEmpty()) {
-                chain1.append(getPlayerString()).append("has the following items in his inventory: ");
+                chain1.append(getPlayerString(player)).append("has the following items in his inventory: ");
                 chain1.append(joiner);
             }
         }
 
         if (chain1.isEmpty()) {
-            chain1.append(getPlayerString()).append("has an empty inventory");
+            chain1.append(getPlayerString(player)).append("has an empty inventory");
         }
         return chain1;
     }
@@ -317,14 +310,14 @@ public class PlayerTelemetry {
     private StringBuilder buildChain2() {
         // Handle position
         StringBuilder chain2 = new StringBuilder();
-        chain2.append(getPlayerString()).append("at position: ").append(player.position());
+        chain2.append(getPlayerString(player)).append("at position: ").append(player.position());
         return chain2;
     }
 
     private StringBuilder buildChain3() {
         // Handle biome
         StringBuilder chain3 = new StringBuilder();
-        chain3.append(getPlayerString()).append("is in a ").append(level.getBiome(player.getOnPos()).getRegisteredName()).append(" biome.");
+        chain3.append(getPlayerString(player)).append("is in a ").append(level.getBiome(player.getOnPos()).getRegisteredName()).append(" biome.");
         return chain3;
     }
 
@@ -536,6 +529,28 @@ public class PlayerTelemetry {
         return "SUNRISE";
     }
 
+    public String buildPlayerInventory(Player p) {
+        StringJoiner joiner = new StringJoiner(", ");
+        StringBuilder chain1 = new StringBuilder();
+        if (!p.getInventory().isEmpty()) {
+            for (ItemStack stack : inventory) {
+                if (!stack.isEmpty()) {
+                    joiner.add(stack.getCount() + "x " + stack.getHoverName().getString());
+                }
+            }
+            if (!joiner.toString().isEmpty()) {
+                chain1.append(getPlayerString(p)).append("has the following items in his inventory: ");
+                chain1.append(joiner);
+            }
+        }
+
+        if (chain1.isEmpty()) {
+            chain1.append(getPlayerString(p)).append("has an empty inventory");
+        }
+
+        return chain1.toString();
+    }
+
     public void updatePlayerDataInfo() {
         var currentPosition = player.position();
 
@@ -660,6 +675,8 @@ public class PlayerTelemetry {
                     .append(", Offhand: ")
                     .append(other.getOffhandItem()
                             .getHoverName().getString())
+                    .append(" , Inventory: ")
+                    .append(buildPlayerInventory(other))
                     .append(", Sprinting: ")
                     .append(other.isSprinting())
                     .append(", Crouching: ")

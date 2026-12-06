@@ -1,5 +1,6 @@
 package dev.solcraft.mirainikkicraft.items.itemgroups;
 
+import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.items.ModItems;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
 import net.minecraft.core.Registry;
@@ -28,8 +29,8 @@ public class ModItemGroups {
                     ))
                     .icon(() -> new ItemStack(ModItems.FUTURE_DIARY))
                     .displayItems((context, output) -> {
-                        output.accept(ModItems.FUTURE_DIARY);
-//                        output.accept(ModItems.ADVENTURE_DIARY);
+                        output.accept(ModItems.generateFutureDiary(DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE));
+                        output.accept(ModItems.generateFutureDiary(DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE));
                     })
                     .build();
 

@@ -21,23 +21,6 @@ public class DiaryUpdateHelper {
     private static final Set<ItemStack> pending =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
-    public static void updateDiary(Player owner, ItemStack stack) {
-        var queryCaster = new OpenRouterQueryCaster(
-                FutureDiaryMod.telemetryManager.getTelemetryMap().get(owner)
-        );
-
-        var pages = Arrays.stream(queryCaster.wrapFormatQuery().split(Helper.SEPERATION_STRING))
-                .map(String::trim)
-                .map(Filterable::passThrough)
-                .toList();
-
-        stack.set(DataComponents.WRITABLE_BOOK_CONTENT, new WritableBookContent(pages));
-        Helper.logAndPrint(LogManager.getLogger(), "UPDATE DIARY CALLED", owner);
-        stack.set(ModComponents.DIARY_AGE, 0);
-        stack.set(ModComponents.DIARY_REFRESH_STATE, false);
-    }
-
-
     public static boolean isPending(ItemStack stack) {
         return pending.contains(stack);
     }
@@ -59,8 +42,7 @@ public class DiaryUpdateHelper {
         if (!FutureDiaryMod.instance.isAIAvailable())
             return;
 
-        if (System.currentTimeMillis() <
-                retryAfter.getOrDefault(owner.getUUID(), 0L)) {
+        if (System.currentTimeMillis() < retryAfter.getOrDefault(owner.getUUID(), 0L)) {
             return;
         }
 
@@ -75,7 +57,8 @@ public class DiaryUpdateHelper {
         try {
             var queryCaster = new OpenRouterQueryCaster(
                     FutureDiaryMod.telemetryManager
-                            .getTelemetryMap().get(owner)
+                            .getTelemetryMap().get(owner),
+                    stack
             );
 
             var prompt = queryCaster.buildPrompt();

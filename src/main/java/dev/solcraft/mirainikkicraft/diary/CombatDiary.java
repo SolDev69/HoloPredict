@@ -25,6 +25,7 @@ public class CombatDiary extends DiaryArchetype {
                 - Predict potential attacks and evasive actions.
                 - Do not assume every nearby player is hostile.
                 - Prioritize credible DEAD END warnings.
+                - DO NOT INCLUDE REFERENCES TO NEARBY STRUCTURES, only predict outcomes related to potential combat encounters.
                 """;
     }
 

@@ -2,7 +2,9 @@ package dev.solcraft.mirainikkicraft.items;
 
 import com.mojang.logging.LogUtils;
 import dev.solcraft.mirainikkicraft.FutureDiaryMod;
+import dev.solcraft.mirainikkicraft.diary.DiaryHandling;
 import dev.solcraft.mirainikkicraft.utilities.DiaryUpdateHelper;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -15,8 +17,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.WritableBookItem;
 import net.minecraft.world.item.WrittenBookItem;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.component.WritableBookContent;
 import net.minecraft.world.level.Level;
 import org.jspecify.annotations.NonNull;
@@ -25,7 +29,9 @@ import org.slf4j.Logger;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
+import java.util.function.Consumer;
 
+import static dev.solcraft.mirainikkicraft.diary.DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE;
 import static dev.solcraft.mirainikkicraft.utilities.Helper.ticks;
 
 public class FutureDiaryItem extends WrittenBookItem {
@@ -33,6 +39,33 @@ public class FutureDiaryItem extends WrittenBookItem {
 
     public FutureDiaryItem(Properties properties) {
         super(properties);
+    }
+
+
+    @Override
+    public void appendHoverText(
+            ItemStack stack,
+            TooltipContext context,
+            TooltipDisplay display,
+            Consumer<Component> tooltip,
+            TooltipFlag flag
+    ) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
+
+        var archetype = stack.getOrDefault(
+                ModComponents.DIARY_ARCHETYPE,
+                DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE
+        );
+
+        switch (archetype) {
+            case ADVENTURE_ARCHETYPE ->
+                    tooltip.accept(Component.literal("Adventure Diary")
+                            .withStyle(ChatFormatting.GREEN));
+
+            case COMBAT_ARCHETYPE ->
+                    tooltip.accept(Component.literal("Combat Diary")
+                            .withStyle(ChatFormatting.RED));
+        }
     }
 
     @Override
@@ -51,7 +84,7 @@ public class FutureDiaryItem extends WrittenBookItem {
 
     private static final long AGE_INTERVAL = ticks(5);
     private static final int REFRESH_INTERVAL = 12;
-    private static final int NEARBY_PLAYER_REFRESH_INTERVAL = 6;
+    private static final int NEARBY_PLAYER_REFRESH_INTERVAL = 2;
 
     @Override
     public void inventoryTick(

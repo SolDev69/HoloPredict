@@ -194,15 +194,6 @@ public class FutureDiaryMod implements ModInitializer {
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             var player = handler.getPlayer();
-
-            var archetypes = FutureDiaryMod.archetypeRegistry.keySet().stream().toList();
-
-            var selected = archetypes.get(
-                    new Random().nextInt(archetypes.size())
-            );
-
-            DiaryHandling.map.put(player, selected);
-
             var tel = new PlayerTelemetry(player);
             telemetryManager.mapTelemetry(player, tel);
         });
