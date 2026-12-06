@@ -1,26 +1,26 @@
 {
   "schemaVersion": 1,
-  "id": "mirainikkicraft",
+  "id": "holopredict",
   "version": "${version}",
-  "name": "HOLON",
+  "name": "HoloPredict",
   "description": "Adds future diaries from Mirai Nikki",
   "authors": [],
   "contact": {},
   "license": "All-Rights-Reserved",
-  "icon": "assets/mirainikkicraft/icon.png",
+  "icon": "assets/holopredict/icon.png",
   "environment": "*",
   "entrypoints": {
     "client": [
-      "dev.solcraft.mirainikkicraft.client.FutureDiaryClient"
+      "dev.solcraft.holopredict.client.FutureDiaryClient"
     ],
     "main": [
-      "dev.solcraft.mirainikkicraft.FutureDiaryMod"
+      "dev.solcraft.holopredict.HoloPredictEntrypoint"
     ]
   },
   "mixins": [
-    "mirainikkicraft.mixins.json"
+    "holopredict.mixins.json"
   ],
-  "accessWidener": "calmthevulkan.classtweaker",
+  "accessWidener": "holopredict.classtweaker",
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": "*",

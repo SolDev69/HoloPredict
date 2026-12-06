@@ -11,7 +11,7 @@ base {
 }
 
 loom {
-    accessWidenerPath = file("src/main/resources/calmthevulkan.classtweaker")
+    accessWidenerPath = file("src/main/resources/holopredict.classtweaker")
 }
 repositories {
     // Add repositories to retrieve artifacts from in here.

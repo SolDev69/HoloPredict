@@ -1,5 +1,0 @@
-classTweaker v2 official
-accessible field net/minecraft/client/gui/screens/inventory/BookEditScreen pages Ljava/util/List;
-mutable field net/minecraft/client/gui/screens/inventory/BookEditScreen pages Ljava/util/List;
-
-inject-interface net/minecraft/client/player/LocalPlayer dev/solcraft/mirainikkicraft/LocalPlayerDiary
