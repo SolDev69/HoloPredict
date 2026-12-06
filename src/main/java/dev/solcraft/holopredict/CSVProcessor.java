@@ -23,7 +23,6 @@ public class CSVProcessor {
         return instance;
     }
 
-
     private Path buildPath() {
         if (FabricLoader.getInstance().isDevelopmentEnvironment())
             return FabricLoader.getInstance().getGameDir().resolve(String.format("../datasets/%s", dataset)).normalize();
@@ -56,12 +55,8 @@ public class CSVProcessor {
         return entries;
     }
 
-    public List<DiaryNode> getEntries(
-            DiaryHandling.DiaryArchetypes archetype
-    ) throws IOException {
-
+    public List<DiaryNode> getEntries(DiaryHandling.DiaryArchetypes archetype) throws IOException {
         List<DiaryNode> entries = new ArrayList<>();
-
         try (
                 Reader configReader = Files.newBufferedReader(holonDataPath);
                 CSVParser parser = CSVFormat.DEFAULT
@@ -86,37 +81,6 @@ public class CSVProcessor {
             }
         }
 
-        return entries;
-    }
-
-    public List<DiaryNode> getBranches(
-            List<DiaryNode> entries,
-            DiaryNode current
-    ) {
-        return entries.stream()
-                .filter(node -> node.day() == current.day())
-                .filter(node ->
-                        node.nodeIndex() == current.leftChildIndex()
-                                || node.nodeIndex() == current.rightChildIndex()
-                )
-                .toList();
-    }
-
-    public List<String> getEntries(int threatLevel) throws IOException {
-        List<String> entries = new ArrayList<>();
-        try (
-                Reader configReader = Files.newBufferedReader(holonDataPath);
-                CSVParser parser = CSVFormat.DEFAULT
-                        .builder()
-                        .setHeader()
-                        .setSkipHeaderRecord(true)
-                        .get()
-                        .parse(configReader)
-        ) {
-            for (CSVRecord record : parser) {
-                if (Integer.parseInt(record.get("dead_end")) == threatLevel) entries.add(record.get("text"));
-            }
-        }
         return entries;
     }
 }

@@ -1,4 +1,4 @@
-package dev.solcraft.holopredict;
+package dev.solcraft.holopredict.inject;
 
 import dev.solcraft.holopredict.client.FutureDiaryScreen;
 import dev.solcraft.holopredict.utilities.Helper;
