@@ -33,8 +33,8 @@ dependencies {
     include(libs.apache.commons.codec)
     implementation(libs.apache.commons.io)
     include(libs.apache.commons.io)
-    implementation(libs.sqlite.jdbc)
-    include(libs.sqlite.jdbc)
+//    implementation(libs.sqlite.jdbc)
+//    include(libs.sqlite.jdbc)
 }
 
 tasks.named("runServer") {
