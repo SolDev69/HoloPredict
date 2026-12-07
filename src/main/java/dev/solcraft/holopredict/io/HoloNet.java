@@ -3,7 +3,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonParser;
 import dev.solcraft.holopredict.CSVProcessor;
 import dev.solcraft.holopredict.HoloPredictEntrypoint;
-import dev.solcraft.holopredict.diary.DiaryArchetype;
+import dev.solcraft.holopredict.diary.BaseDiary;
 import dev.solcraft.holopredict.diary.DiaryNode;
 import dev.solcraft.holopredict.items.ModComponents;
 import dev.solcraft.holopredict.utilities.telemetry.PlayerTelemetry;
@@ -20,13 +20,14 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 import static dev.solcraft.holopredict.HoloPredictEntrypoint.archetypeRegistry;
-import static dev.solcraft.holopredict.diary.DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE;
+import static dev.solcraft.holopredict.diary.DiaryArchetypes.ADMIN_ARCHETYPE;
+import static dev.solcraft.holopredict.diary.DiaryArchetypes.ADVENTURE_ARCHETYPE;
 
 public class HoloNet {
     public static final String Caster = "Blaster";
     public static final String MODEL = "stealth/tinsel-alpha"; // TODO: Make this configurable
-    private final DiaryArchetype archetype;
-    public DiaryArchetype getArchetype() {
+    private final BaseDiary archetype;
+    public BaseDiary getArchetype() {
         return archetype;
     }
     private static String formatPrediction(String response)
@@ -93,11 +94,19 @@ public class HoloNet {
 
         List<DiaryNode> entries;
 
-        try {
-            entries = CSVProcessor.getInstance()
-                    .getEntries(archetype.getArchetype());
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        if (archetype.getArchetype() != ADMIN_ARCHETYPE) {
+            try {
+                entries = CSVProcessor.getInstance()
+                        .getEntries(archetype.getArchetype());
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        } else {
+            try {
+                entries = CSVProcessor.getInstance().getAllEntries();
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
         }
 
         var trees = entries.stream()

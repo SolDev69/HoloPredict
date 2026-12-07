@@ -1,6 +1,6 @@
 package dev.solcraft.holopredict;
 
-import dev.solcraft.holopredict.diary.DiaryHandling;
+import dev.solcraft.holopredict.diary.DiaryArchetypes;
 import dev.solcraft.holopredict.diary.DiaryNode;
 import net.fabricmc.loader.api.FabricLoader;
 import org.apache.commons.csv.CSVFormat;
@@ -55,7 +55,7 @@ public class CSVProcessor {
         return entries;
     }
 
-    public List<DiaryNode> getEntries(DiaryHandling.DiaryArchetypes archetype) throws IOException {
+    public List<DiaryNode> getEntries(DiaryArchetypes archetype) throws IOException {
         List<DiaryNode> entries = new ArrayList<>();
         try (
                 Reader configReader = Files.newBufferedReader(holonDataPath);
@@ -81,6 +81,14 @@ public class CSVProcessor {
             }
         }
 
+        return entries;
+    }
+
+    public List<DiaryNode> getAllEntries() throws IOException {
+        List<DiaryNode> entries = new ArrayList<>();
+        for (var archetype : HoloPredictEntrypoint.archetypeRegistry.keySet()) {
+            entries.addAll(getEntries(archetype));
+        }
         return entries;
     }
 }

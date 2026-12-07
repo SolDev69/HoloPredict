@@ -1,7 +1,8 @@
 package dev.solcraft.holopredict.items.itemgroups;
 
 import dev.solcraft.holopredict.HoloPredictEntrypoint;
-import dev.solcraft.holopredict.diary.DiaryHandling;
+import dev.solcraft.holopredict.diary.DiaryArchetypes;
+
 import dev.solcraft.holopredict.items.ModComponents;
 import dev.solcraft.holopredict.items.ModItems;
 import net.fabricmc.fabric.api.creativetab.v1.FabricCreativeModeTab;
@@ -29,8 +30,8 @@ public class ModItemGroups {
                     ))
                     .icon(() -> new ItemStack(ModItems.FUTURE_DIARY))
                     .displayItems((context, output) -> {
-                        var adventureDiary = new ModItems.ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE);
-                        var combatDiary = new ModItems.ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE);
+                        var adventureDiary = new ModItems.ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryArchetypes.ADVENTURE_ARCHETYPE);
+                        var combatDiary = new ModItems.ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryArchetypes.COMBAT_ARCHETYPE);
                         output.accept(ModItems.generateFutureDiary(adventureDiary));
                         output.accept(ModItems.generateFutureDiary(combatDiary));
                         output.accept(ModItems.generateFutureDiary(

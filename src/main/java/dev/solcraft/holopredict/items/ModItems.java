@@ -1,8 +1,8 @@
 package dev.solcraft.holopredict.items;
 
 import dev.solcraft.holopredict.HoloPredictEntrypoint;
-import dev.solcraft.holopredict.diary.DiaryArchetype;
-import dev.solcraft.holopredict.diary.DiaryHandling;
+import dev.solcraft.holopredict.diary.DiaryArchetypes;
+
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
@@ -46,11 +46,11 @@ public class ModItems {
     }
 
     ItemStack adventureDiary = generateFutureDiary(
-            new ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE)
+            new ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryArchetypes.ADVENTURE_ARCHETYPE)
     );
 
     ItemStack combatDiary = generateFutureDiary(
-            new ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE)
+            new ComponentEntry<>(ModComponents.DIARY_ARCHETYPE, DiaryArchetypes.COMBAT_ARCHETYPE)
     );
 
     private static <T extends Item> T register(

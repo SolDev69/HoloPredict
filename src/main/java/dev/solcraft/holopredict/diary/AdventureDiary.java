@@ -1,8 +1,8 @@
 package dev.solcraft.holopredict.diary;
 
-public class AdventureDiary extends DiaryArchetype {
+public class AdventureDiary extends BaseDiary {
     public AdventureDiary() {
-        this.archetype = DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE;
+        super(DiaryArchetypes.ADVENTURE_ARCHETYPE);
     }
     @Override
     public String getInstruction() {

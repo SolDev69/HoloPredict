@@ -5,7 +5,7 @@ public record DiaryNode(
         String timestamp,
         String text,
         int distanceFromDeadEnd,
-        DiaryHandling.DiaryArchetypes archetype,
+        DiaryArchetypes archetype,
         int nodeIndex
 ) {
     public boolean isDeadEnd() {

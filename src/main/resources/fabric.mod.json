@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "HoloPredict",
   "description": "Adds AI-powered predictive diaries inspired by Mirai Nikki.",
-  "authors": [],
+  "authors": ["SolDev"],
   "contact": {},
   "license": "All-Rights-Reserved",
   "icon": "assets/holopredict/icon.png",

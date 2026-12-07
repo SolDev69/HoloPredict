@@ -2,7 +2,8 @@ package dev.solcraft.holopredict.items;
 
 import com.mojang.logging.LogUtils;
 import dev.solcraft.holopredict.HoloPredictEntrypoint;
-import dev.solcraft.holopredict.diary.DiaryHandling;
+import dev.solcraft.holopredict.diary.DiaryArchetypes;
+
 import dev.solcraft.holopredict.utilities.DiaryUpdateHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
@@ -49,7 +50,7 @@ public class FutureDiaryItem extends WrittenBookItem {
 
         var archetype = stack.getOrDefault(
                 ModComponents.DIARY_ARCHETYPE,
-                DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE
+                DiaryArchetypes.ADVENTURE_ARCHETYPE
         );
 
         var age = stack.getOrDefault(
@@ -70,6 +71,8 @@ public class FutureDiaryItem extends WrittenBookItem {
             case COMBAT_ARCHETYPE ->
                     tooltip.accept(Component.translatable("dev.solcraft.holopredict.combat_diary")
                             .withStyle(ChatFormatting.RED));
+            default ->
+                tooltip.accept(Component.translatable("dev.solcraft.holopredict.admin_diary").withStyle(ChatFormatting.DARK_GRAY));
         }
 
         if (unaging)

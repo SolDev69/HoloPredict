@@ -3,7 +3,8 @@ package dev.solcraft.holopredict.items;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import dev.solcraft.holopredict.HoloPredictEntrypoint;
-import dev.solcraft.holopredict.diary.DiaryHandling;
+
+import dev.solcraft.holopredict.diary.DiaryArchetypes;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -43,16 +44,16 @@ public class ModComponents {
                             .build()
             );
 
-    public static final DataComponentType<DiaryHandling.DiaryArchetypes> DIARY_ARCHETYPE =
+    public static final DataComponentType<DiaryArchetypes> DIARY_ARCHETYPE =
             Registry.register(
                     BuiltInRegistries.DATA_COMPONENT_TYPE,
                     HoloPredictEntrypoint.id("archetype"),
-                    DataComponentType.<DiaryHandling.DiaryArchetypes>builder()
+                    DataComponentType.<DiaryArchetypes>builder()
                             .persistent(Codec.STRING.comapFlatMap(
                                     value -> {
                                         try {
                                             return DataResult.success(
-                                                    DiaryHandling.DiaryArchetypes.valueOf(
+                                                    DiaryArchetypes.valueOf(
                                                             value.toUpperCase(Locale.ROOT)
                                                     )
                                             );

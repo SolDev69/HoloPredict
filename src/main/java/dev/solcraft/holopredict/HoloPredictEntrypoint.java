@@ -1,10 +1,7 @@
 package dev.solcraft.holopredict;
 
-import dev.solcraft.holopredict.diary.CombatDiary;
+import dev.solcraft.holopredict.diary.*;
 import dev.solcraft.holopredict.io.HoloNet;
-import dev.solcraft.holopredict.diary.AdventureDiary;
-import dev.solcraft.holopredict.diary.DiaryArchetype;
-import dev.solcraft.holopredict.diary.DiaryHandling;
 import dev.solcraft.holopredict.items.FutureDiaryItem;
 import dev.solcraft.holopredict.items.ModComponents;
 import dev.solcraft.holopredict.items.ModItems;
@@ -54,9 +51,10 @@ public class HoloPredictEntrypoint implements ModInitializer {
 
     public Logger logger = LogManager.getLogger();
 
-    public static Map<DiaryHandling.DiaryArchetypes, DiaryArchetype> archetypeRegistry = Map.of(
-            DiaryHandling.DiaryArchetypes.ADVENTURE_ARCHETYPE, new AdventureDiary(),
-            DiaryHandling.DiaryArchetypes.COMBAT_ARCHETYPE, new CombatDiary()
+    public static Map<DiaryArchetypes, BaseDiary> archetypeRegistry = Map.of(
+            DiaryArchetypes.ADVENTURE_ARCHETYPE, new AdventureDiary(),
+            DiaryArchetypes.COMBAT_ARCHETYPE, new CombatDiary(),
+            DiaryArchetypes.ADMIN_ARCHETYPE, new AdminDiary()
     );
     public static HoloPredictEntrypoint instance;
 
