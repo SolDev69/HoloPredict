@@ -1,1 +1,1 @@
-REQUIRES SETTING ENVIRONMENT VARIABLE `MNC_TOKEN` to a valid OpenRouter token/api key.
+REQUIRES SETTING ENVIRONMENT VARIABLE `HOLON_TOKEN` to a valid OpenRouter token/api key.

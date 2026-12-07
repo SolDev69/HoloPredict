@@ -10,11 +10,7 @@ public class CombatDiary extends DiaryArchetype {
     @Override
     public String getInstruction() {
         return """
-                Your diary archetype is the Combat Diary.
-
-                Your purpose is to predict encounters,
-                combat, threats, and opportunities for evasion.
-
+                Your diary archetype is the Combat Diary. Your purpose is to predict encounters, combat, threats, and opportunities for evasion.
                 PREDICTION RULES FOR COMBAT ARCHETYPE:
                 - Prioritize nearby players and hostile mobs.
                 - If another player is nearby, include at least

@@ -29,6 +29,7 @@ public class PlayerTelemetry {
     private static final double MAX_STRUCTURE_DETECTION_RADIUS = 4096.0;
     private static final double MOB_DETECTION_RADIUS = 128.0;
     private static final double PLAYER_DETECTION_RADIUS = 128.0;
+    private static final long MAX_MOB_COUNT = 10;
 
     private final Player player;
     private Inventory inventory;
@@ -583,20 +584,18 @@ public class PlayerTelemetry {
                         .comparing(MobObservation::targetingPlayer)
                         .reversed()
                         .thenComparingDouble(MobObservation::distance))
-                .limit(20)
-                .forEach(mob -> {
-                    chain.append("\n")
-                            .append(mob.type())
-                            .append(", Distance: ")
-                            .append(Math.round(mob.distance()))
-                            .append(" blocks")
-                            .append(", Monster category: ")
-                            .append(mob.monster())
-                            .append(", Targeting player: ")
-                            .append(mob.targetingPlayer())
-                            .append(", Has line of sight of player: ")
-                            .append(mob.hasLineOfSightOfPlayer());
-                });
+                .limit(MAX_MOB_COUNT)
+                .forEach(mob -> chain
+                    .append(mob.type())
+                    .append(", Distance: ")
+                    .append(Math.round(mob.distance()))
+                    .append(" blocks")
+                    .append(", Monster category: ")
+                    .append(mob.monster())
+                    .append(", Targeting player: ")
+                    .append(mob.targetingPlayer())
+                    .append(", Has line of sight of player: ")
+                    .append(mob.hasLineOfSightOfPlayer()));
 
         return chain;
     }

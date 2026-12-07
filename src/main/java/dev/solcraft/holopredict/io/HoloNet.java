@@ -24,7 +24,7 @@ import static dev.solcraft.holopredict.diary.DiaryHandling.DiaryArchetypes.ADVEN
 
 public class HoloNet {
     public static final String Caster = "Blaster";
-
+    public static final String MODEL = "stealth/tinsel-alpha"; // TODO: Make this configurable
     private final DiaryArchetype archetype;
     public DiaryArchetype getArchetype() {
         return archetype;
@@ -182,9 +182,9 @@ public class HoloNet {
             return null;
         } else {
             HashMap<String, Object> map = new HashMap<>();
-            map.put("model", "openai/gpt-6-luna");
-            map.put("max_tokens", 1024);
-            map.put("reasoning", Map.of("effort", "none"));
+            map.put("model", MODEL);
+//            map.put("max_tokens", 1024);
+//            map.put("reasoning", Map.of("effort", "none"));
             HashMap<String, String> messages = new HashMap<>();
             messages.put("role", "user");
             messages.put("content", query);
