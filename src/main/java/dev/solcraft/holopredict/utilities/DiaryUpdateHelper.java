@@ -29,7 +29,7 @@ public class DiaryUpdateHelper {
         retryAfter.put(uuid, time);
     }
 
-    private static final long RETRY_COOLDOWN = 30_000;
+    private static final long RETRY_COOLDOWN = 20;
 
     public static void updateDiary(ServerPlayer owner, ItemStack stack, MinecraftServer server) {
         if (!HoloPredictEntrypoint.instance.isAIAvailable())

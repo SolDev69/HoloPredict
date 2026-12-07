@@ -145,26 +145,32 @@ public class HoloPredictEntrypoint implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DAMAGE.register(
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> {
 
-                    if (!(entity instanceof ServerPlayer victim))
-                        return;
-
                     if (!(source.getEntity() instanceof LivingEntity attacker))
                         return;
 
                     if (!(attacker instanceof Mob || attacker instanceof Player))
                         return;
 
-                    if (attacker == victim)
+                    if (attacker == entity || damageTaken <= 0)
                         return;
 
-                    var telemetry = telemetryManager
-                            .getTelemetryMap()
-                            .get(victim);
+                    var telemetryMap = telemetryManager.getTelemetryMap();
 
-                    if (telemetry == null)
-                        return;
+                    // Refresh the victim's diary.
+                    if (entity instanceof ServerPlayer victim) {
+                        var telemetry = telemetryMap.get(victim);
 
-                    telemetry.recordHit(attacker, damageTaken);
+                        if (telemetry != null)
+                            telemetry.recordHit(attacker, damageTaken);
+                    }
+
+                    // Refresh the attacker's diary.
+                    if (attacker instanceof ServerPlayer attackingPlayer) {
+                        var telemetry = telemetryMap.get(attackingPlayer);
+
+                        if (telemetry != null)
+                            telemetry.invalidateDiaries();
+                    }
                 });
 
         ServerTickEvents.END_SERVER_TICK.register(server -> {
