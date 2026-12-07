@@ -1,6 +1,6 @@
 build/
 run/
-datasets/
+old_datasets/
 .venv/
 *.zip
 .gradle/
