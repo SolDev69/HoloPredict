@@ -3,7 +3,7 @@
   "id": "holopredict",
   "version": "${version}",
   "name": "HoloPredict",
-  "description": "Adds future diaries from Mirai Nikki",
+  "description": "Adds AI-powered predictive diaries inspired by Mirai Nikki.",
   "authors": [],
   "contact": {},
   "license": "All-Rights-Reserved",
